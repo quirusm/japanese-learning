@@ -8,28 +8,30 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Japanese">
   <meta name="description" content="Small Japanese lessons for real conversations. Free, private, and paced for beginners.">
-  <meta name="app-version" content="0.2">
+  <meta name="app-version" content="0.3">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="./styles.css?v=0.2.0">
-  <title>Japanese Every Day · Version 0.2</title>
-  <script defer src="./curriculum.js?v=0.2.0"></script>
-  <script defer src="./engine.js?v=0.2.0"></script>
-  <script defer src="./app.js?v=0.2.0"></script>
+  <link rel="stylesheet" href="./styles.css?v=0.3.0">
+  <title>Japanese Every Day · Version 0.3</title>
+  <script defer src="./curriculum.js?v=0.3.0"></script>
+  <script defer src="./engine.js?v=0.3.0"></script>
+  <script defer src="./hiragana.js?v=0.3.0"></script>
+  <script defer src="./app.js?v=0.3.0"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to practice</a>
   <div class="app-shell">
     <header class="masthead">
       <a class="brand" href="./" aria-label="Japanese Every Day home"><span class="brand-mark" lang="ja">日</span><span>Japanese <strong>Every Day</strong></span></a>
-      <span class="version">Version 0.2</span>
+      <span class="version">Version 0.3</span>
     </header>
     <div id="notice" class="notice" role="status" hidden></div>
     <main id="main" tabindex="-1"><section class="panel"><h1>Let’s learn a little Japanese.</h1><p>Loading your lessons…</p></section></main>
     <noscript><section class="panel">JavaScript is needed for lessons and saved progress. Enable JavaScript in Safari, then reopen this page.</section></noscript>
     <nav class="bottom-nav" aria-label="Main navigation">
       <button data-nav="today" aria-current="page"><span aria-hidden="true">◷</span>Today</button>
+      <button data-nav="kana"><span aria-hidden="true" lang="ja">あ</span>Hiragana</button>
       <button data-nav="path"><span aria-hidden="true">☷</span>Lessons</button>
       <button data-nav="review"><span aria-hidden="true">↻</span>Review</button>
       <button data-nav="settings"><span aria-hidden="true">⚙</span>Settings</button>

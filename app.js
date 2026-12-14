@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   const main=document.getElementById('main'),notice=document.getElementById('notice');
-  if(!window.JPEngine||!window.JPCurriculum){main.innerHTML='<section class="panel"><h1>The lesson files did not load.</h1><p>Reconnect to the internet and reopen the app.</p><button onclick="location.reload()">Reload</button></section>';return;}
-  const E=window.JPEngine,C=window.JPCurriculum,VERSION='0.2.0';
+  if(!window.JPEngine||!window.JPCurriculum||!window.JPHiragana){main.innerHTML='<section class="panel"><h1>The lesson files did not load.</h1><p>Reconnect to the internet and reopen the app.</p><button onclick="location.reload()">Reload</button></section>';return;}
+  const E=window.JPEngine,C=window.JPCurriculum,H=window.JPHiragana,VERSION='0.3.0';
   const cards=Object.fromEntries([...C.lessons.flatMap(l=>l.words),...C.legacyWords].map(w=>[w.id,w]));
   const ids=Object.keys(cards),lessonIds=C.lessons.map(l=>l.id);
   let storageAvailable=true,protectStorage=false,screen='today',pendingImport=null,utterance=null,registration=null;
@@ -11,9 +11,10 @@
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function notify(message){notice.textContent=message;notice.hidden=!message;}
   function read(key){try{return localStorage.getItem(key);}catch{storageAvailable=false;return null;}}
+  function validSave(s){return E.validState(s,ids,lessonIds) && (s.hiragana===undefined || H.valid(s.hiragana));}
   function load(){
     const raw=read(E.KEY);
-    if(raw){try{const parsed=JSON.parse(raw);if(E.validState(parsed,ids,lessonIds))return parsed;throw new Error('Invalid save');}catch{
+    if(raw){try{const parsed=JSON.parse(raw);if(validSave(parsed))return parsed;throw new Error('Invalid save');}catch{
       try{localStorage.setItem(E.KEY+'_recovered_'+Date.now(),raw);}catch{protectStorage=true;}
       notify('Your previous save could not be read. A recovery copy is kept when storage is available. You can restore a backup in Settings.');
     }}
@@ -30,9 +31,9 @@
   function taskDone(task){const d=today();if(!d.tasks.includes(task))d.tasks.push(task);}
   function tick(){
     const now=Date.now(),elapsed=Math.min(5,Math.max(0,(now-lastTick)/1000));lastTick=now;
-    if(screen==='session'&&state.active&&!document.hidden&&now-lastActivity<60000){today().seconds+=elapsed;save();}
+    if(((screen==='session'&&state.active)||(screen==='kana-session'&&state.hiragana?.round))&&!document.hidden&&now-lastActivity<60000){today().seconds+=elapsed;save();}
   }
-  function nav(name){tick();screen=name;document.querySelectorAll('[data-nav]').forEach(b=>{if(b.dataset.nav===name)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});render();}
+  function nav(name){tick();screen=name;document.querySelectorAll('[data-nav]').forEach(b=>{if(b.dataset.nav===(name==='kana-session'?'kana':name))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});render();}
   function mount(html,focus=true){main.innerHTML=html;if(focus){main.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});}}
   const button=(action,label,cls='primary',extra='')=>`<button class="${cls}" data-action="${action}" ${extra}>${label}</button>`;
   function wordMarkup(card,meaning=true){return `<div class="jp" lang="ja">${esc(card.jp)}</div>${state.settings.romaji?`<p class="romaji">${esc(card.romaji)}</p>`:''}${meaning?`<p class="translation">${esc(card.en)}</p>`:''}`;}
@@ -46,7 +47,7 @@
   function renderToday(){
     const d=today(),due=E.dueCards(state).length,next=E.nextLesson(state,C.lessons),mins=Math.floor(d.seconds/60),learned=Object.keys(state.cards).length;
     const primary=state.active?button('resume','Resume practice →'):next&&!d.tasks.includes('lesson')?button('begin-lesson',`${state.completed.length?'Continue learning':'Start lesson 1'} →`,'primary',`data-id="${next.id}"`):button('start-speaking','Keep the words moving →');
-    mount(`<section class="hero"><div class="hero-top"><p class="eyebrow">A little Japanese, every day</p><span class="stamp">30-minute routine</span></div><h1>${d.tasks.includes('lesson')?'Make it stick.':'Small steps.<br>Real conversations.'}</h1><p class="muted">${d.tasks.includes('lesson')?'You have met today’s three expressions. Spend the rest of your practice listening, speaking, and recalling.':next?`${state.completed.length?'Up next':'Begin here'}: ${esc(next.title)}. Just three expressions, practised in several ways.`:'You finished the foundation course. Keep your conversations growing through daily review.'}</p>${primary}<div class="daily-meter"><div class="between small"><strong>${mins} / 30 minutes today</strong><span>${due} due for review</span></div><progress max="1800" value="${Math.min(1800,d.seconds)}" aria-label="Daily practice time"></progress></div><p class="stats-line">${state.completed.length} / 16 lessons · ${learned} expressions in your deck</p></section>
+    mount(`${kanaHero()}<section class="panel"><div class="hero-top"><p class="eyebrow">A little Japanese, every day</p><span class="stamp">30-minute routine</span></div><h1>${d.tasks.includes('lesson')?'Make it stick.':'Conversation practice'}</h1><p class="muted">${d.tasks.includes('lesson')?'You have met today’s three expressions. Spend the rest of your practice listening, speaking, and recalling.':next?`${state.completed.length?'Up next':'Begin here'}: ${esc(next.title)}. Just three expressions, practised in several ways.`:'You finished the foundation course. Keep your conversations growing through daily review.'}</p>${primary}<div class="daily-meter"><div class="between small"><strong>${mins} / 30 minutes today</strong><span>${due} due for review</span></div><progress max="1800" value="${Math.min(1800,d.seconds)}" aria-label="Daily practice time"></progress></div><p class="stats-line">${state.completed.length} / 16 lessons · ${learned} expressions in your deck</p></section>
       <div class="section-heading"><h2>Your daily rhythm</h2><span class="pill">Go at your pace</span></div><div class="routine">${[
         ['review','↻','Warm up & review',due?`${due} expressions ready`:'Revisit familiar expressions','5 min','start-review'],
         ['lesson','＋','Learn three expressions',d.tasks.includes('lesson')?'Done today · revisit if you like':'One short lesson','10 min','daily-lesson'],
@@ -54,6 +55,110 @@
         ['dialogue','↔','Use it in conversation','Choose replies for real situations','5 min','start-dialogue']
       ].map(([key,icon,title,desc,time,action])=>`<button class="routine-item" data-action="${action}"><span class="routine-icon" aria-hidden="true">${d.tasks.includes(key)?'✓':icon}</span><span class="routine-copy"><strong>${title}</strong><small>${desc}</small></span><span class="time">${time}</span></button>`).join('')}</div>
       <p class="small muted" style="margin-top:16px">These are practice targets, not timers for each exercise. Repeat a speaking round or a conversation until your 30 minutes are up. Active time pauses when the app is hidden or idle for a minute.</p>${state.active?savedPractice():''}${legacyMarkup()}`);
+  }
+  function kanaProgress(){return state.hiragana ??= H.fresh();}
+  function kanaHero(){
+    const k=kanaProgress(), r=k.round, group=H.groups[k.completed], due=H.due(k).length;
+    const title=r?'Continue your hiragana':due?'Review hiragana':group?'Learn hiragana':'Your hiragana course';
+    const copy=r?`Step ${r.cursor+1} of ${r.steps.length} in your saved practice.`:
+      due?`${due} characters are ready to practise from memory.`:
+      group?`Meet ${group.chars.join(' · ')}, then use what you know to read a word.`:'You have worked through all 46 basic characters. Revisit any lesson.';
+    return `<section class="hero kana-hero"><p class="eyebrow">Reading practice · ${Object.keys(k.cards).length} / 46 characters</p><h1>${title}</h1><p>${copy}</p>${button('kana-today',r?'Resume hiragana →':due?'Start review →':group?'Start hiragana lesson →':'Open hiragana →')}</section>`;
+  }
+  function kanaPath(){
+    const k=kanaProgress(), due=H.due(k);
+    mount(`<p class="eyebrow">Reading practice</p><h1>Hiragana</h1><p class="muted">Learn the 46 basic characters a few at a time. Each lesson ends with a word you can read.</p><progress aria-label="Characters studied" value="${Object.keys(k.cards).length}" max="46"></progress>
+      ${k.round?`<section class="panel"><h2>Practice in progress</h2>${button('kana-resume','Resume hiragana →')}</section>`:due.length?`<section class="panel"><h2>${due.length} characters ready for review</h2>${button('kana-review','Review hiragana →')}</section>`:''}
+      <section class="unit"><h2>Character lessons</h2>${H.groups.map((g,i)=>`<button class="lesson-row ${i===k.completed?'current':''}" data-action="kana-start" data-id="${i}" ${i>k.completed?'disabled':''}><span class="lesson-number">${i<k.completed?'✓':i+1}</span><span><strong lang="ja">${g.chars.join('　')}</strong><small>${g.title}</small></span><span class="row-end">${i>k.completed?'○':'›'}</span></button>`).join('')}</section>`);
+  }
+  function startKana(index){
+    const k=kanaProgress();
+    if(!k.round && (index===null || (H.groups[index] && index<=k.completed))) H.begin(k,index,E);
+    if(k.round){save();nav('kana-session');}else nav('kana');
+  }
+  function kanaSession(focus=true){
+    const k=kanaProgress(), r=k.round;
+    if(!r){nav('kana');return;}
+    const s=r.steps[r.cursor], p=r.phase, group=H.groups[r.index];
+    const glyph=ch=>`<div class="kana-glyph" lang="ja">${esc(ch)}</div>`;
+    const audio=()=>button('kana-audio','▶ Listen','secondary');
+    let body='';
+    if(s.mode==='meet'){
+      body=`<h1>Meet <span lang="ja">${s.ch}</span></h1>${glyph(s.ch)}<p class="translation">${H.label(s.ch)}</p><p>${H.notes[s.ch]||'Listen once, then say the sound aloud.'}</p>${audio()}`;
+    }else if(s.mode==='word'){
+      body=`<h1>Read your word aloud.</h1>${glyph(group.word)}${p.done?`<p class="translation">${group.reading} · ${group.meaning}</p>${audio()}${p.revealed?'':'<p role="status">You read it!</p>'}`:
+        `<form id="kana-form"><label for="kana-answer">Type the sounds in romaji</label><input id="kana-answer" class="recall-input" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(p.input||'')}"><button class="primary" type="submit">Check reading</button></form>${button('kana-hint','Show the reading','text-button')}`}`;
+    }else{
+      const listen=s.mode==='listen';
+      const showOptions=!listen||p.heard||p.textMode||p.done;
+      body=`<h1>${listen?'Which character matches?':'What sound is this?'}</h1>
+        ${listen?`${audio()} ${p.textMode?`<p class="translation">Find “${H.label(s.ch)}”.</p>`:!p.done?button('kana-text','Show sound in romaji','text-button'):''}`:glyph(s.ch)}
+        ${showOptions?`<div class="choices kana-choices">${s.options.map(ch=>`<button class="choice ${p.done&&ch===s.ch?'correct':''}" data-action="kana-answer" data-id="${ch}" ${p.done||p.wrong===ch?'disabled':''}>${listen?`<span lang="ja">${ch}</span>`:H.label(ch)}</button>`).join('')}</div>`:''}
+        ${p.done?`<p class="feedback" role="status">${s.ch} reads ${H.label(s.ch)}.</p>`:''}`;
+    }
+    mount(`<div class="session-top">${button('kana-pause','← Pause','text-button')}<progress aria-label="Hiragana practice progress" max="${r.steps.length}" value="${r.cursor}"></progress><small>${r.cursor+1} / ${r.steps.length}</small></div><p class="eyebrow">Hiragana · ${group?group.title:'Review'}</p><section class="exercise">${body}<p id="audio-status" class="audio-status" role="status"></p>${p.message&&!p.done?`<p class="feedback retry" role="status">${esc(p.message)}</p>`:''}${s.mode==='meet'||p.done?button('kana-next',r.cursor===r.steps.length-1?'Finish practice':'Continue →','primary full'):''}</section>`,focus);
+    const input=document.getElementById('kana-answer');
+    if(input){
+      input.oninput=()=>{p.input=input.value;save();};
+      input.form.onsubmit=event=>{
+        event.preventDefault();
+        if(E.normalize(input.value)===group.reading){p.done=true;today().answers++;}
+        else p.message=input.value.trim()?'Try each character from left to right, or reveal the reading.':'Enter the reading first.';
+        save();kanaSession(false);
+      };
+    }
+  }
+  function kanaAction(action,id){
+    const k=kanaProgress(), r=k.round;
+    if(action==='kana-start'){startKana(Number(id));return;}
+    if(action==='kana-pause'){nav('kana');return;}
+    if(action==='kana-today'||action==='kana-review'||action==='kana-resume'){
+      if(r){nav('kana-session');return;}
+      if(H.due(k).length){startKana(null);return;}
+      if(k.completed<H.groups.length){startKana(k.completed);return;}
+      nav('kana');return;
+    }
+    if(!r || screen!=='kana-session')return;
+    const s=r.steps[r.cursor], p=r.phase, group=H.groups[r.index];
+    if(action==='kana-audio'){
+      const sound=s.mode==='word'?group.word:s.ch==='を'?'お':s.ch;
+      playJapanese(sound,false,()=>{
+        if(screen==='kana-session' && k.round===r && r.phase===p && s.mode==='listen' && !p.heard){
+          p.heard=true;save();kanaSession(false);
+        }
+      });
+      return;
+    }
+    if(action==='kana-text'){p.textMode=true;}
+    if(action==='kana-hint'){p.revealed=true;p.done=true;}
+    if(action==='kana-answer'&&!p.done && s.options.includes(id)){
+      if(id===s.ch){p.done=true;today().answers++;}
+      else{
+        p.wrong=id;p.message=`That character reads ${H.label(id)}. Try again.`;
+        if(s.mode==='read')p.message=`That sound belongs to ${id}. Try again.`;
+        if(!r.misses.includes(s.ch)){
+          r.misses.push(s.ch);
+          const at=r.steps.at(-1).mode==='word'?r.steps.length-1:r.steps.length;
+          r.steps.splice(at,0,{mode:'read',ch:s.ch,options:E.shuffle(s.options)});
+        }
+      }
+    }
+    if(action==='kana-next' && (s.mode==='meet'||p.done)){
+      tick();
+      if(r.cursor+1===r.steps.length){
+        const chars=group?group.chars:[...new Set(r.steps.map(step=>step.ch))];
+        const now=Date.now();
+        chars.forEach(ch=>{
+          const old=k.cards[ch], missed=r.misses.includes(ch);
+          if(!old||old.due<=now||missed)k.cards[ch]=E.schedule(old||E.introduced(now),missed?'again':'good',now);
+        });
+        if(group && r.index===k.completed)k.completed++;
+        k.round=null;save();screen='kana-complete';
+        mount(`<section class="panel"><p class="eyebrow">Hiragana practice complete</p><h1>${group?'You read '+group.word+'!':'Review complete'}</h1><p>${group?group.reading+' · '+group.meaning:'You practised '+chars.length+' characters.'}</p><p class="muted">${r.misses.length?'Practise '+r.misses.join(' · ')+' again in 10 minutes.':'Your review dates are saved.'}</p>${button('kana-pause','Back to hiragana','primary')} ${button('home','Back to Today','text-button')}</section>`);return;
+      }
+      r.cursor++;r.phase={};
+    }
+    save();kanaSession(action==='kana-next');
   }
   function renderPath(){
     const next=E.nextLesson(state,C.lessons);
@@ -162,15 +267,23 @@
     mount(`<section class="panel center"><div class="complete-mark" aria-hidden="true">✓</div><p class="eyebrow">${a.kind==='lesson'?'Lesson complete':'Practice complete'}</p><h1>${title}</h1><p class="muted">${a.kind==='lesson'?'Your next lesson is unlocked. For today, give these expressions a little more time through speaking and conversation.':a.early?'Early practice is complete. Your scheduled review dates are unchanged.':'Your progress is saved. Repeat a round if you have more practice time today.'}</p>${a.answered?`<div class="summary-grid"><div><strong>${a.right}/${a.answered}</strong><small>recalled first try</small></div><div><strong>${a.errors.length}</strong><small>to practise again</small></div></div>`:''}${a.errors.length?'<p class="small muted">Expressions you found difficult return sooner. You do not have to get everything right at once.</p>':''}<div class="stack">${button('start-speaking','Practise speaking →')}${button('start-dialogue','Try a conversation','secondary')}${button('home','Back to today','text-button')}</div></section>${lesson?`<section class="panel"><h2>Your three expressions</h2>${lesson.words.map(w=>`<div class="word-row">${wordMarkup(w)}${button('audio','▶ Listen','secondary',`data-id="${w.id}"`)}</div>`).join('')}</section>`:''}`);
   }
   function speak(id,slow=false){
-    if(!cards[id])return;lastActivity=Date.now();
+    if(!cards[id])return;
+    const expected=active(),cursor=expected?.cursor;
+    playJapanese(cards[id].jp,slow,()=>{
+      if(expected && active()===expected && expected.cursor===cursor && screen==='session' && currentStep().mode==='listen'){
+        expected.phase.heard=true;save();renderSession(false);
+      }
+    });
+  }
+  function playJapanese(text,slow,onStart){
+    lastActivity=Date.now();
     const status=document.getElementById('audio-status');const message=text=>{if(status?.isConnected)status.textContent=text;};
     if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){message('Audio is unavailable in this browser. You can use text instead.');notify('Audio is unavailable here. Use the text option for listening exercises.');return;}
     try{
-      speechSynthesis.cancel();utterance=new SpeechSynthesisUtterance(cards[id].jp);utterance.lang='ja-JP';utterance.rate=slow?.62:.78;
+      speechSynthesis.cancel();utterance=new SpeechSynthesisUtterance(text);utterance.lang='ja-JP';utterance.rate=slow?.62:.78;
       const voices=speechSynthesis.getVoices(),japanese=voices.find(v=>v.lang.toLowerCase()==='ja-jp')||voices.find(v=>v.lang.toLowerCase().startsWith('ja'));
       if(japanese)utterance.voice=japanese;
-      const expected=active(),cursor=expected?.cursor;
-      utterance.onstart=()=>{message('Playing Japanese…');if(expected&&active()===expected&&expected.cursor===cursor&&currentStep().mode==='listen'){expected.phase.heard=true;save();document.querySelectorAll('[data-action="choose"]').forEach(b=>{b.disabled=!!expected.phase.done||(expected.phase.wrongIds||[]).includes(b.dataset.id);});}};
+      utterance.onstart=()=>{message('Playing Japanese…');onStart();};
       utterance.onend=()=>message('Tap again to listen, or try saying it aloud.');
       utterance.onerror=event=>{if(event.error!=='canceled'&&event.error!=='interrupted')message('Audio did not play. Check your volume and Japanese voice, or use text instead.');};
       message('Starting audio…');speechSynthesis.speak(utterance);
@@ -181,25 +294,26 @@
     const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=`japanese-every-day-${E.localDate()}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
   }
   function renderSettings(){
-    mount(`<p class="eyebrow">Make it yours</p><h1>Your practice, your pace.</h1><section class="panel"><h2>Reading & sound</h2><label class="setting-row"><span><strong>Show romaji</strong><br><small class="muted">Latin-letter pronunciation beside Japanese</small></span><input type="checkbox" id="romaji-toggle" ${state.settings.romaji?'checked':''}></label><p class="muted small">Audio uses the same built-in Japanese speech system as Version 0.1. Tap to play; it never starts automatically.</p>${audioMarkup('hello')}<p class="small muted">If audio is silent, check your volume and try again. Japanese voice availability and offline speech depend on your device. Listening exercises include a text fallback.</p></section><section class="panel"><h2>Keep your progress</h2><p class="small muted">${storageAvailable?'Progress saves automatically in this browser / Home Screen app.':'Device storage is currently unavailable.'} Export a backup before clearing website data or moving to a different device. A new device will not automatically have this progress.</p><div class="stack">${button('export','Export progress backup','secondary')}${button('import','Restore from backup','secondary')}</div><input type="file" id="backup-file" accept="application/json,.json" hidden><div id="import-preview"></div></section><section class="panel"><h2>Version 0.2</h2><p class="small muted">16 lessons · 48 expressions · 4 units. Fully free. No paid services, account, advertising, or tracking.</p><p class="small muted">Your existing Home Screen icon uses this same app address. If it shows an older page, close the app and reopen it while online. Do not delete website data to update.</p>${button('check-update','Check for updates','secondary')}<p id="update-status" class="small muted" role="status"></p></section>${legacyMarkup()}`);
+    mount(`<p class="eyebrow">Make it yours</p><h1>Your practice, your pace.</h1><section class="panel"><h2>Reading & sound</h2><label class="setting-row"><span><strong>Show romaji</strong><br><small class="muted">Latin-letter pronunciation beside Japanese</small></span><input type="checkbox" id="romaji-toggle" ${state.settings.romaji?'checked':''}></label><p class="muted small">Audio uses the same built-in Japanese speech system as Version 0.1. Tap to play; it never starts automatically.</p>${audioMarkup('hello')}<p class="small muted">If audio is silent, check your volume and try again. Japanese voice availability and offline speech depend on your device. Listening exercises include a text fallback.</p></section><section class="panel"><h2>Keep your progress</h2><p class="small muted">${storageAvailable?'Progress saves automatically in this browser / Home Screen app.':'Device storage is currently unavailable.'} Export a backup before clearing website data or moving to a different device. A new device will not automatically have this progress.</p><div class="stack">${button('export','Export progress backup','secondary')}${button('import','Restore from backup','secondary')}</div><input type="file" id="backup-file" accept="application/json,.json" hidden><div id="import-preview"></div></section><section class="panel"><h2>Version 0.3</h2><p class="small muted">46 basic hiragana · 16 conversation lessons · 48 expressions. Fully free. No paid services, account, advertising, or tracking.</p><p class="small muted">Your existing Home Screen icon uses this same app address. If it shows an older page, close the app and reopen it while online. Do not delete website data to update.</p>${button('check-update','Check for updates','secondary')}<p id="update-status" class="small muted" role="status"></p></section>${legacyMarkup()}`);
     document.getElementById('romaji-toggle').addEventListener('change',event=>{state.settings.romaji=event.target.checked;save();});
     document.getElementById('backup-file').addEventListener('change',async event=>{
       const file=event.target.files[0];if(!file)return;
-      try{if(file.size>2000000)throw new Error();const data=JSON.parse(await file.text());if(data.app!=='Japanese Every Day'||!E.validState(data.state,ids,lessonIds))throw new Error();pendingImport=data.state;
-        document.getElementById('import-preview').innerHTML=`<div class="import-preview"><h3>Backup ready to restore</h3><p class="small">${pendingImport.completed.length} completed lessons · ${Object.keys(pendingImport.cards).length} expressions. Restoring replaces the current course progress. A copy of your current save will be kept on this device.</p>${button('confirm-import','Restore this backup','primary')} ${button('cancel-import','Cancel','text-button')}</div>`;
+      try{if(file.size>2000000)throw new Error();const data=JSON.parse(await file.text());if(data.app!=='Japanese Every Day'||!validSave(data.state))throw new Error();pendingImport=data.state;
+        document.getElementById('import-preview').innerHTML=`<div class="import-preview"><h3>Backup ready to restore</h3><p class="small">${pendingImport.completed.length} completed lessons · ${Object.keys(pendingImport.cards).length} expressions · ${Object.keys(pendingImport.hiragana?.cards||{}).length} hiragana. Restoring replaces the current course progress. A copy of your current save will be kept on this device.</p>${button('confirm-import','Restore this backup','primary')} ${button('cancel-import','Cancel','text-button')}</div>`;
       }catch{pendingImport=null;document.getElementById('import-preview').textContent='This file is not a valid Japanese Every Day progress backup. Your current progress is unchanged.';}
     });
   }
   async function checkUpdate(){
     const status=document.getElementById('update-status');status.textContent='Checking…';
-    try{await registration?.update();const response=await fetch('./version.json',{cache:'no-store'});if(!response.ok)throw new Error();const info=await response.json();if(info.version===VERSION)status.textContent='You are using the current version: 0.2.';else{status.textContent='An update is available. Your saved progress will be kept. ';const b=document.createElement('button');b.textContent='Reload update';b.onclick=()=>location.reload();status.appendChild(b);}}catch{status.textContent='Could not check while offline. You can keep practising.';}
+    try{await registration?.update();const response=await fetch('./version.json',{cache:'no-store'});if(!response.ok)throw new Error();const info=await response.json();if(info.version===VERSION)status.textContent='You are using the current version: 0.3.';else{status.textContent='An update is available. Your saved progress will be kept. ';const b=document.createElement('button');b.textContent='Reload update';b.onclick=()=>location.reload();status.appendChild(b);}}catch{status.textContent='Could not check while offline. You can keep practising.';}
   }
-  function render(){({today:renderToday,path:renderPath,review:renderReview,settings:renderSettings,session:renderSession}[screen]||renderToday)();}
+  function render(){({today:renderToday,kana:kanaPath,'kana-session':kanaSession,path:renderPath,review:renderReview,settings:renderSettings,session:renderSession}[screen]||renderToday)();}
   document.addEventListener('pointerdown',()=>{lastActivity=Date.now();},{passive:true});document.addEventListener('keydown',()=>{lastActivity=Date.now();});
   document.addEventListener('click',event=>{
     const el=event.target.closest('button');if(!el||el.disabled)return;
     if(el.dataset.nav){nav(el.dataset.nav);return;}
     const action=el.dataset.action,id=el.dataset.id;if(!action)return;
+    if(action.startsWith('kana-')){kanaAction(action,id);return;}
     if(action==='home'){nav('today');return;}if(action==='pause'){nav('today');return;}
     if(action==='resume'){screen='session';renderSession();return;}
     if(action==='lesson-info'){lessonInfo(id);return;}
@@ -222,7 +336,7 @@
   });
   document.addEventListener('visibilitychange',()=>{tick();save();if(document.hidden){if('speechSynthesis' in window)speechSynthesis.cancel();}else{lastActivity=Date.now();if(screen==='today'||screen==='review')render();if(registration&&Date.now()-lastUpdate>3600000){lastUpdate=Date.now();registration.update().catch(()=>{});}}});
   window.addEventListener('pagehide',()=>{tick();save();});
-  window.addEventListener('storage',event=>{if(event.key===E.KEY&&event.newValue){try{const other=JSON.parse(event.newValue);if(E.validState(other,ids,lessonIds)){state=other;if(['today','path','review','session'].includes(screen))render();}}catch{}}});
+  window.addEventListener('storage',event=>{if(event.key===E.KEY&&event.newValue){try{const other=JSON.parse(event.newValue);if(validSave(other)){state=other;if(['today','path','review','session','kana','kana-session'].includes(screen))render();}}catch{}}});
   if('speechSynthesis' in window){speechSynthesis.getVoices();speechSynthesis.addEventListener('voiceschanged',()=>speechSynthesis.getVoices());}
   if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>{registration=r;}).catch(()=>{});});}
   setInterval(tick,5000);save();render();if(!storageAvailable)notify('Device storage is unavailable. Export your progress in Settings before leaving.');

@@ -1,6 +1,6 @@
 /* Network-first HTML prevents an old Home Screen launch from pinning a release. */
-const CACHE='japanese-every-day-0.2.0';
-const FILES=['./','./index.html','./styles.css?v=0.2.0','./curriculum.js?v=0.2.0','./engine.js?v=0.2.0','./app.js?v=0.2.0','./manifest.webmanifest','./assets/icon-192.png','./assets/icon-512.png','./assets/apple-touch-icon.png'];
+const CACHE='japanese-every-day-0.3.0';
+const FILES=['./','./index.html','./styles.css?v=0.3.0','./curriculum.js?v=0.3.0','./engine.js?v=0.3.0','./hiragana.js?v=0.3.0','./app.js?v=0.3.0','./manifest.webmanifest','./assets/icon-192.png','./assets/icon-512.png','./assets/apple-touch-icon.png'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('japanese-every-day-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',event=>{

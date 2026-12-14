@@ -41,3 +41,16 @@ test('every saved lesson resumes, and quiz distractors have distinct sounds', ()
   p.round.cursor=99;
   assert.ok(!H.valid(p));
 });
+
+test('each character has a pronunciation cue, a mouth-position hint, and offline audio', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const worker = fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8');
+  const cachedSounds = worker.match(/const KANA_SOUNDS='([^']+)'/)[1].split(' ');
+  assert.deepEqual(new Set(cachedSounds), new Set(Object.values(H.sounds)));
+  for (const [ch,sound] of Object.entries(H.sounds)) {
+    const {cue,hint} = H.pronunciation(ch);
+    assert.ok(cue && hint.length > 25, ch);
+    assert.ok(fs.statSync(path.join(__dirname,'../assets/kana',sound+'.mp3')).size > 1000, ch);
+  }
+});

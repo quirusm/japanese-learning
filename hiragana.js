@@ -24,15 +24,46 @@
     title, chars: [...chars], readings: readings.split(' '), word, reading, meaning
   }));
   const sounds = Object.fromEntries(groups.flatMap(g => g.chars.map((ch,i) => [ch,g.readings[i]])));
-  const notes = {
-    あ:'Open your mouth for a short “ah” sound.',
-    い:'Say a short “ee,” as in feet.',
-    う:'Say a short “oo” with relaxed lips.',
-    え:'Say “eh,” as in the start of egg.',
-    お:'Say a short, steady “oh.”',
-    を:'This marks the object of a verb. It is written wo in many charts and usually pronounced o.',
-    ん:'This nasal sound takes one beat of its own.'
+  const vowelHints = {
+    a:'Open your mouth for “ah,” as in father.',
+    i:'Use a clear “ee,” as in feet, with the corners of your lips slightly spread.',
+    u:'Use an “oo”-like vowel with your lips relaxed and held close together.',
+    e:'Use a steady “eh,” close to the vowel in bed.',
+    o:'Round your lips for a steady “oh.” Hold that mouth shape through the end.'
   };
+  const consonantHints = {
+    k:'Release a light k straight into the vowel.',
+    s:'Let a little air hiss through your teeth into the vowel.',
+    t:'Touch the ridge behind your upper teeth, then release into the vowel.',
+    n:'Touch your tongue behind your upper teeth for n, then open into the vowel.',
+    h:'Breathe a soft h into the vowel.',
+    m:'Start with your lips closed, then open them into the vowel.',
+    y:'Glide from the y in yes straight into the vowel.',
+    r:'Tap the tip of your tongue once just behind your upper teeth, then release into the vowel.',
+    w:'Begin with a light w and open straight into the vowel.'
+  };
+  const specialHints = {
+    し:'Start close to the sh in she, then finish with a clear “ee.” Say it in one beat.',
+    ち:'Start close to the ch in cheek, then finish with “ee.” Keep the whole sound to one beat.',
+    つ:'Use the ts at the end of cats to start the sound. Go straight into a relaxed “oo” in the same beat.',
+    ふ:'Blow gently between nearly touching lips. Keep your top teeth clear of your lower lip as you move into the vowel.',
+    ひ:'Raise the middle of your tongue toward the roof of your mouth. Breathe out gently into an “ee” sound.',
+    を:'As an object marker, を sounds like お. Keep your lips rounded and say one steady “oh.” You may see it written wo.',
+    ん:'Give the nasal sound a beat of its own. In ほん (hon, book), tap once for ho and once for the final nasal sound.'
+  };
+  const approx = {
+    a:'ah',i:'ee',u:'oo',e:'eh',o:'oh',ka:'kah',ki:'kee',ku:'koo',ke:'keh',ko:'koh',
+    sa:'sah',shi:'shee',su:'soo',se:'seh',so:'soh',ta:'tah',chi:'chee',tsu:'tsoo',te:'teh',to:'toh',
+    na:'nah',ni:'nee',nu:'noo',ne:'neh',no:'noh',ha:'hah',hi:'hee',fu:'foo',he:'heh',ho:'hoh',
+    ma:'mah',mi:'mee',mu:'moo',me:'meh',mo:'moh',ya:'yah',yu:'yoo',yo:'yoh',
+    ra:'rah',ri:'ree',ru:'roo',re:'reh',ro:'roh',wa:'wah',n:'a nasal n'
+  };
+  function pronunciation(ch){
+    const sound=sounds[ch], vowel=sound.at(-1);
+    const onset=sound.slice(0,-1);
+    const hint=specialHints[ch] || [consonantHints[onset],vowelHints[vowel]].filter(Boolean).join(' ');
+    return {cue:approx[sound],hint};
+  }
   const label = ch => ch === 'を' ? 'o (particle wo)' : sounds[ch];
   const fresh = () => ({completed:0, cards:{}, round:null});
   function due(progress, now = Date.now()) {
@@ -78,5 +109,5 @@
       Object.hasOwn(sounds,s.ch) && (s.mode === 'meet' || (['read','listen'].includes(s.mode) &&
         Array.isArray(s.options) && s.options.includes(s.ch) && s.options.every(ch => Object.hasOwn(sounds,ch))))));
   }
-  root.JPHiragana = {groups, sounds, notes, label, fresh, due, begin, valid};
+  root.JPHiragana = {groups, sounds, pronunciation, label, fresh, due, begin, valid};
 })(typeof window === 'undefined' ? globalThis : window);

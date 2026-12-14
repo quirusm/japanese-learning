@@ -1,4 +1,4 @@
-# Japanese Every Day — Version 0.3
+# Japanese Every Day — Version 0.3.1
 
 A free, buildless Japanese-learning app for absolute beginners, hosted at https://quirusm.github.io/japanese-learning/.
 
@@ -17,7 +17,7 @@ Today opens with reading practice. The Hiragana tab has 18 lessons covering the 
 
 ## iPhone and saved progress
 
-The main `index.html` serves Version 0.3. `v02.html` redirects to the main address, so icons/bookmarks for either entry point reach the current app. The manifest, Apple touch icon, safe-area spacing, large controls, and responsive layout support Home Screen use.
+The main `index.html` serves Version 0.3.1. `v02.html` redirects to the main address, so icons/bookmarks for either entry point reach the current app. The manifest, Apple touch icon, safe-area spacing, large controls, and responsive layout support Home Screen use.
 
 Japanese audio keeps the working Version 0.1 approach: a tap calls `speechSynthesis.speak()` with `SpeechSynthesisUtterance`, `lang = ja-JP`, and normal rate 0.78. A Japanese voice is selected when available. Slow audio uses 0.62. No microphone access or pronunciation scoring is used. If a device cannot play speech, listening questions offer an explicitly labelled reading fallback.
 
@@ -48,3 +48,9 @@ Tests cover curriculum size, old-save migration (partial and complete), progress
 ## Limits
 
 This release is a small foundation course, not a complete route to conversational proficiency. Conversation activities use authored situations, not open-ended AI chat. Speaking is self-assessed, not automatically graded. All functionality runs in the browser with no accounts, analytics, paid APIs, subscriptions, or third-party runtime assets.
+
+### Hiragana pronunciation recordings
+
+Character practice plays a pitch-preserving slow model, a pause for the learner, and the original-paced model. Each character includes an approximate English sound cue and instructions for shaping the sound. On the word answer screen, tap individual characters to practise their sounds or hear the whole word using device speech. The object marker を shares the standard o model with お.
+
+Audio by [FUN Japanese Learning](https://funjapaneselearning.com), distributed in [Kana Sounds by Arsalan Anwari](https://huggingface.co/datasets/arsalan-anwari/kana-sounds) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adaptations include level adjustment, time stretching, spacing, and MP3 encoding.

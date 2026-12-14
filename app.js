@@ -3,7 +3,7 @@
   'use strict';
   const main=document.getElementById('main'),notice=document.getElementById('notice');
   if(!window.JPEngine||!window.JPCurriculum||!window.JPHiragana){main.innerHTML='<section class="panel"><h1>The lesson files did not load.</h1><p>Reconnect to the internet and reopen the app.</p><button onclick="location.reload()">Reload</button></section>';return;}
-  const E=window.JPEngine,C=window.JPCurriculum,H=window.JPHiragana,VERSION='0.3.0';
+  const E=window.JPEngine,C=window.JPCurriculum,H=window.JPHiragana,VERSION='0.3.1';
   const cards=Object.fromEntries([...C.lessons.flatMap(l=>l.words),...C.legacyWords].map(w=>[w.id,w]));
   const ids=Object.keys(cards),lessonIds=C.lessons.map(l=>l.id);
   let storageAvailable=true,protectStorage=false,screen='today',pendingImport=null,utterance=null,registration=null;
@@ -33,7 +33,7 @@
     const now=Date.now(),elapsed=Math.min(5,Math.max(0,(now-lastTick)/1000));lastTick=now;
     if(((screen==='session'&&state.active)||(screen==='kana-session'&&state.hiragana?.round))&&!document.hidden&&now-lastActivity<60000){today().seconds+=elapsed;save();}
   }
-  function nav(name){tick();screen=name;document.querySelectorAll('[data-nav]').forEach(b=>{if(b.dataset.nav===(name==='kana-session'?'kana':name))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});render();}
+  function nav(name){if(screen==='kana-session'){stopKanaAudio();if('speechSynthesis' in window)speechSynthesis.cancel();}tick();screen=name;document.querySelectorAll('[data-nav]').forEach(b=>{if(b.dataset.nav===(name==='kana-session'?'kana':name))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});render();}
   function mount(html,focus=true){main.innerHTML=html;if(focus){main.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});}}
   const button=(action,label,cls='primary',extra='')=>`<button class="${cls}" data-action="${action}" ${extra}>${label}</button>`;
   function wordMarkup(card,meaning=true){return `<div class="jp" lang="ja">${esc(card.jp)}</div>${state.settings.romaji?`<p class="romaji">${esc(card.romaji)}</p>`:''}${meaning?`<p class="translation">${esc(card.en)}</p>`:''}`;}
@@ -76,17 +76,61 @@
     if(!k.round && (index===null || (H.groups[index] && index<=k.completed))) H.begin(k,index,E);
     if(k.round){save();nav('kana-session');}else nav('kana');
   }
+  // Decode the full practice clip before starting, including its slow and natural models.
+  let kanaContext, kanaSource, kanaPlayback=0;
+  function stopKanaAudio(){
+    kanaPlayback++;
+    if(kanaSource){kanaSource.stop();kanaSource=null;}
+  }
+  async function playKana(ch,onHeard){
+    stopKanaAudio();
+    if('speechSynthesis' in window)speechSynthesis.cancel();
+    const token=kanaPlayback;
+    const report=message=>{
+      const el=document.getElementById('audio-status');
+      if(el && token===kanaPlayback)el.textContent=message;
+    };
+    try{
+      kanaContext??=new (window.AudioContext||window.webkitAudioContext)();
+      const ready=kanaContext.resume();
+      report('Preparing the recording…');
+      const url='./assets/kana/'+H.sounds[ch]+'.mp3';
+      const [,response]=await Promise.all([ready,fetch(url)]);
+      if(!response.ok)throw new Error('Recording unavailable');
+      const buffer=await kanaContext.decodeAudioData(await response.arrayBuffer());
+      if(token!==kanaPlayback)return;
+      const source=kanaContext.createBufferSource();
+      source.buffer=buffer;
+      source.connect(kanaContext.destination);
+      kanaSource=source;
+      source.onended=()=>{
+        source.disconnect();
+        if(token!==kanaPlayback)return;
+        kanaSource=null;
+        onHeard();
+        report('Your turn. Say it once at the natural pace, or replay it.');
+      };
+      source.start();
+      report('Listen slowly, repeat in the pause, then hear the natural sound.');
+    }catch{
+      report('The recording could not play. Tap to retry, or use the written sound.');
+    }
+  }
   function kanaSession(focus=true){
     const k=kanaProgress(), r=k.round;
     if(!r){nav('kana');return;}
     const s=r.steps[r.cursor], p=r.phase, group=H.groups[r.index];
     const glyph=ch=>`<div class="kana-glyph" lang="ja">${esc(ch)}</div>`;
-    const audio=()=>button('kana-audio','▶ Listen','secondary');
+    const audio=()=>button('kana-audio','▶ Slow, then natural','secondary');
+    const guide=ch=>{
+      const {cue,hint}=H.pronunciation(ch);
+      return `<p class="translation">Romaji <strong>${H.label(ch)}</strong> · roughly “${cue}”</p><p>${hint}</p>`;
+    };
     let body='';
     if(s.mode==='meet'){
-      body=`<h1>Meet <span lang="ja">${s.ch}</span></h1>${glyph(s.ch)}<p class="translation">${H.label(s.ch)}</p><p>${H.notes[s.ch]||'Listen once, then say the sound aloud.'}</p>${audio()}`;
+      body=`<h1>Meet <span lang="ja">${s.ch}</span></h1>${glyph(s.ch)}${guide(s.ch)}${audio()}<p class="small muted">Say it back during the pause. The second pronunciation is at natural speed.</p>`;
     }else if(s.mode==='word'){
-      body=`<h1>Read your word aloud.</h1>${glyph(group.word)}${p.done?`<p class="translation">${group.reading} · ${group.meaning}</p>${audio()}${p.revealed?'':'<p role="status">You read it!</p>'}`:
+      body=`<h1>Read your word aloud.</h1>${glyph(group.word)}${p.done?`<p class="translation">${group.reading} · ${group.meaning}</p>${button('kana-word','▶ Hear the whole word','secondary')}<p class="small muted" style="margin:16px 0 6px">Practise each beat</p><div class="audio-row">${[...group.word].map(ch=>button('kana-beat','<span lang="ja">'+ch+'</span> · '+H.sounds[ch],'secondary','data-id="'+ch+'"')).join('')}</div>${p.revealed?'':'<p role="status">You read it!</p>'}`:
         `<form id="kana-form"><label for="kana-answer">Type the sounds in romaji</label><input id="kana-answer" class="recall-input" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(p.input||'')}"><button class="primary" type="submit">Check reading</button></form>${button('kana-hint','Show the reading','text-button')}`}`;
     }else{
       const listen=s.mode==='listen';
@@ -94,7 +138,7 @@
       body=`<h1>${listen?'Which character matches?':'What sound is this?'}</h1>
         ${listen?`${audio()} ${p.textMode?`<p class="translation">Find “${H.label(s.ch)}”.</p>`:!p.done?button('kana-text','Show sound in romaji','text-button'):''}`:glyph(s.ch)}
         ${showOptions?`<div class="choices kana-choices">${s.options.map(ch=>`<button class="choice ${p.done&&ch===s.ch?'correct':''}" data-action="kana-answer" data-id="${ch}" ${p.done||p.wrong===ch?'disabled':''}>${listen?`<span lang="ja">${ch}</span>`:H.label(ch)}</button>`).join('')}</div>`:''}
-        ${p.done?`<p class="feedback" role="status">${s.ch} reads ${H.label(s.ch)}.</p>`:''}`;
+        ${p.done?`<p class="feedback" role="status">${s.ch} reads ${H.label(s.ch)}.</p>${guide(s.ch)}${listen?'':audio()}`:''}`;
     }
     mount(`<div class="session-top">${button('kana-pause','← Pause','text-button')}<progress aria-label="Hiragana practice progress" max="${r.steps.length}" value="${r.cursor}"></progress><small>${r.cursor+1} / ${r.steps.length}</small></div><p class="eyebrow">Hiragana · ${group?group.title:'Review'}</p><section class="exercise">${body}<p id="audio-status" class="audio-status" role="status"></p>${p.message&&!p.done?`<p class="feedback retry" role="status">${esc(p.message)}</p>`:''}${s.mode==='meet'||p.done?button('kana-next',r.cursor===r.steps.length-1?'Finish practice':'Continue →','primary full'):''}</section>`,focus);
     const input=document.getElementById('kana-answer');
@@ -120,9 +164,13 @@
     }
     if(!r || screen!=='kana-session')return;
     const s=r.steps[r.cursor], p=r.phase, group=H.groups[r.index];
-    if(action==='kana-audio'){
-      const sound=s.mode==='word'?group.word:s.ch==='を'?'お':s.ch;
-      playJapanese(sound,false,()=>{
+    if(action==='kana-word' && s.mode==='word' && p.done){
+      stopKanaAudio();playJapanese(group.word,false,()=>{});return;
+    }
+    if(action==='kana-audio'||action==='kana-beat'){
+      const ch=action==='kana-beat'?id:s.ch;
+      if(!Object.hasOwn(H.sounds,ch))return;
+      playKana(ch,()=>{
         if(screen==='kana-session' && k.round===r && r.phase===p && s.mode==='listen' && !p.heard){
           p.heard=true;save();kanaSession(false);
         }
@@ -144,6 +192,8 @@
       }
     }
     if(action==='kana-next' && (s.mode==='meet'||p.done)){
+      stopKanaAudio();
+      if('speechSynthesis' in window)speechSynthesis.cancel();
       tick();
       if(r.cursor+1===r.steps.length){
         const chars=group?group.chars:[...new Set(r.steps.map(step=>step.ch))];
@@ -294,7 +344,7 @@
     const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=`japanese-every-day-${E.localDate()}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
   }
   function renderSettings(){
-    mount(`<p class="eyebrow">Make it yours</p><h1>Your practice, your pace.</h1><section class="panel"><h2>Reading & sound</h2><label class="setting-row"><span><strong>Show romaji</strong><br><small class="muted">Latin-letter pronunciation beside Japanese</small></span><input type="checkbox" id="romaji-toggle" ${state.settings.romaji?'checked':''}></label><p class="muted small">Audio uses the same built-in Japanese speech system as Version 0.1. Tap to play; it never starts automatically.</p>${audioMarkup('hello')}<p class="small muted">If audio is silent, check your volume and try again. Japanese voice availability and offline speech depend on your device. Listening exercises include a text fallback.</p></section><section class="panel"><h2>Keep your progress</h2><p class="small muted">${storageAvailable?'Progress saves automatically in this browser / Home Screen app.':'Device storage is currently unavailable.'} Export a backup before clearing website data or moving to a different device. A new device will not automatically have this progress.</p><div class="stack">${button('export','Export progress backup','secondary')}${button('import','Restore from backup','secondary')}</div><input type="file" id="backup-file" accept="application/json,.json" hidden><div id="import-preview"></div></section><section class="panel"><h2>Version 0.3</h2><p class="small muted">46 basic hiragana · 16 conversation lessons · 48 expressions. Fully free. No paid services, account, advertising, or tracking.</p><p class="small muted">Your existing Home Screen icon uses this same app address. If it shows an older page, close the app and reopen it while online. Do not delete website data to update.</p>${button('check-update','Check for updates','secondary')}<p id="update-status" class="small muted" role="status"></p></section>${legacyMarkup()}`);
+    mount(`<p class="eyebrow">Make it yours</p><h1>Your practice, your pace.</h1><section class="panel"><h2>Reading & sound</h2><label class="setting-row"><span><strong>Show romaji</strong><br><small class="muted">Latin-letter pronunciation beside Japanese</small></span><input type="checkbox" id="romaji-toggle" ${state.settings.romaji?'checked':''}></label><p class="muted small">Conversation audio uses your device’s Japanese voice. Hiragana practice uses recordings, with a slow model and a natural model.</p>${audioMarkup('hello')}<p class="small muted">If audio is silent, check your volume and try again. Japanese voice availability and offline speech depend on your device. Listening exercises include a text fallback.</p></section><p class="small muted">Hiragana recordings by <a href="https://funjapaneselearning.com">FUN Japanese Learning</a>, via <a href="https://huggingface.co/datasets/arsalan-anwari/kana-sounds">Kana Sounds</a>. Adapted for slow playback and repetition under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><section class="panel"><h2>Keep your progress</h2><p class="small muted">${storageAvailable?'Progress saves automatically in this browser / Home Screen app.':'Device storage is currently unavailable.'} Export a backup before clearing website data or moving to a different device. A new device will not automatically have this progress.</p><div class="stack">${button('export','Export progress backup','secondary')}${button('import','Restore from backup','secondary')}</div><input type="file" id="backup-file" accept="application/json,.json" hidden><div id="import-preview"></div></section><section class="panel"><h2>Version 0.3.1</h2><p class="small muted">46 basic hiragana · 16 conversation lessons · 48 expressions. Fully free. No paid services, account, advertising, or tracking.</p><p class="small muted">Your existing Home Screen icon uses this same app address. If it shows an older page, close the app and reopen it while online. Do not delete website data to update.</p>${button('check-update','Check for updates','secondary')}<p id="update-status" class="small muted" role="status"></p></section>${legacyMarkup()}`);
     document.getElementById('romaji-toggle').addEventListener('change',event=>{state.settings.romaji=event.target.checked;save();});
     document.getElementById('backup-file').addEventListener('change',async event=>{
       const file=event.target.files[0];if(!file)return;
@@ -305,7 +355,7 @@
   }
   async function checkUpdate(){
     const status=document.getElementById('update-status');status.textContent='Checking…';
-    try{await registration?.update();const response=await fetch('./version.json',{cache:'no-store'});if(!response.ok)throw new Error();const info=await response.json();if(info.version===VERSION)status.textContent='You are using the current version: 0.3.';else{status.textContent='An update is available. Your saved progress will be kept. ';const b=document.createElement('button');b.textContent='Reload update';b.onclick=()=>location.reload();status.appendChild(b);}}catch{status.textContent='Could not check while offline. You can keep practising.';}
+    try{await registration?.update();const response=await fetch('./version.json',{cache:'no-store'});if(!response.ok)throw new Error();const info=await response.json();if(info.version===VERSION)status.textContent='You are using the current version: 0.3.1.';else{status.textContent='An update is available. Your saved progress will be kept. ';const b=document.createElement('button');b.textContent='Reload update';b.onclick=()=>location.reload();status.appendChild(b);}}catch{status.textContent='Could not check while offline. You can keep practising.';}
   }
   function render(){({today:renderToday,kana:kanaPath,'kana-session':kanaSession,path:renderPath,review:renderReview,settings:renderSettings,session:renderSession}[screen]||renderToday)();}
   document.addEventListener('pointerdown',()=>{lastActivity=Date.now();},{passive:true});document.addEventListener('keydown',()=>{lastActivity=Date.now();});
@@ -334,8 +384,8 @@
     }
     if(action==='check-update')checkUpdate();
   });
-  document.addEventListener('visibilitychange',()=>{tick();save();if(document.hidden){if('speechSynthesis' in window)speechSynthesis.cancel();}else{lastActivity=Date.now();if(screen==='today'||screen==='review')render();if(registration&&Date.now()-lastUpdate>3600000){lastUpdate=Date.now();registration.update().catch(()=>{});}}});
-  window.addEventListener('pagehide',()=>{tick();save();});
+  document.addEventListener('visibilitychange',()=>{tick();save();if(document.hidden){stopKanaAudio();if('speechSynthesis' in window)speechSynthesis.cancel();}else{lastActivity=Date.now();if(screen==='today'||screen==='review')render();if(registration&&Date.now()-lastUpdate>3600000){lastUpdate=Date.now();registration.update().catch(()=>{});}}});
+  window.addEventListener('pagehide',()=>{stopKanaAudio();tick();save();});
   window.addEventListener('storage',event=>{if(event.key===E.KEY&&event.newValue){try{const other=JSON.parse(event.newValue);if(validSave(other)){state=other;if(['today','path','review','session','kana','kana-session'].includes(screen))render();}}catch{}}});
   if('speechSynthesis' in window){speechSynthesis.getVoices();speechSynthesis.addEventListener('voiceschanged',()=>speechSynthesis.getVoices());}
   if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>{registration=r;}).catch(()=>{});});}

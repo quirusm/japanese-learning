@@ -1,6 +1,6 @@
 /* Network-first HTML prevents an old Home Screen launch from pinning a release. */
-const CACHE='japanese-every-day-0.3.1';
-const FILES=['./','./index.html','./styles.css?v=0.3.1','./curriculum.js?v=0.3.1','./engine.js?v=0.3.1','./hiragana.js?v=0.3.1','./app.js?v=0.3.1','./manifest.webmanifest','./assets/icon-192.png','./assets/icon-512.png','./assets/apple-touch-icon.png'];
+const CACHE='japanese-every-day-0.3.2';
+const FILES=['./','./index.html','./styles.css?v=0.3.2','./curriculum.js?v=0.3.2','./engine.js?v=0.3.2','./hiragana.js?v=0.3.2','./app.js?v=0.3.2','./manifest.webmanifest','./assets/icon-192.png','./assets/icon-512.png','./assets/apple-touch-icon.png'];
 const KANA_SOUNDS='a i u e o ka ki ku ke ko sa shi su se so ta chi tsu te to na ni nu ne no ha hi fu he ho ma mi mu me mo ya yu yo ra ri ru re ro wa n'.split(' ');
 FILES.push(...KANA_SOUNDS.map(sound=>'./assets/kana/'+sound+'.mp3'));
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting()));});

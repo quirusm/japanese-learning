@@ -90,8 +90,7 @@
     const steps = [];
     // Take the right character, add up to two other choices, then mix up the order.
     function question(mode, ch) {
-      // お and を both sound like “o”. If I’m picking by ear, either would be right. Only put one in the
-      // choices.
+      // お and を both sound like “o.” If I put both on a listening quiz, I’m the one who got it wrong.
       const used = new Set([sounds[ch]]);
       const distractors = engine.shuffle(pool).filter(other => {
         if (used.has(sounds[other])) return false;

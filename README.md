@@ -1,10 +1,10 @@
-# Japanese Every Day — Version 0.3.1
+# Japanese Every Day — Version 0.3.2
 
 A free, buildless Japanese-learning app for absolute beginners, hosted at https://quirusm.github.io/japanese-learning/.
 
 ## Hiragana
 
-Today opens with reading practice. The Hiragana tab has 18 lessons covering the 46 basic characters, two or three at a time. Learners hear each character, recognise its sound, pick a character by ear, and decode a word. Missed characters return in the round and after ten minutes. Completed characters use the existing spaced-review intervals. Reading practice has its own saved place alongside conversation practice, using the same local save and backup.
+Today opens with reading practice. The Hiragana tab has 18 lessons covering the 46 basic characters, two or three at a time. Learners hear each character, recognize its sound, pick a character by ear, and decode a word. Missed characters return in the round and after ten minutes. Completed characters use the existing spaced-review intervals. Reading practice has its own saved place alongside conversation practice, using the same local save and backup.
 
 ## Conversation course
 
@@ -17,11 +17,11 @@ Today opens with reading practice. The Hiragana tab has 18 lessons covering the 
 
 ## iPhone and saved progress
 
-The main `index.html` serves Version 0.3.1. `v02.html` redirects to the main address, so icons/bookmarks for either entry point reach the current app. The manifest, Apple touch icon, safe-area spacing, large controls, and responsive layout support Home Screen use.
+The main `index.html` serves Version 0.3.2. `v02.html` redirects to the main address, so icons/bookmarks for either entry point reach the current app. The manifest, Apple touch icon, safe-area spacing, large controls, and responsive layout support Home Screen use.
 
-Japanese audio keeps the working Version 0.1 approach: a tap calls `speechSynthesis.speak()` with `SpeechSynthesisUtterance`, `lang = ja-JP`, and normal rate 0.78. A Japanese voice is selected when available. Slow audio uses 0.62. No microphone access or pronunciation scoring is used. If a device cannot play speech, listening questions offer an explicitly labelled reading fallback.
+Japanese audio keeps the working Version 0.1 approach: a tap calls `speechSynthesis.speak()` with `SpeechSynthesisUtterance`, `lang = ja-JP`, and normal rate 0.78. A Japanese voice is selected when available. Slow audio uses 0.62. No microphone access or pronunciation scoring is used. If a device cannot play speech, listening questions offer an explicitly labeled reading fallback.
 
-Storage keys `jp_index`, `jp_done`, and `jp02completed` are read but never changed or deleted. The raw values are archived under `jp_v02_legacy_snapshot` and copied into the new `jp_everyday_v02` save. Practised phrases join the review deck without being labelled mastered. Only the identical first lesson from the earlier 0.2 draft receives completion credit; the raw old completion count remains visible.
+Storage keys `jp_index`, `jp_done`, and `jp02completed` are read but never changed or deleted. The raw values are archived under `jp_v02_legacy_snapshot` and copied into the new `jp_everyday_v02` save. Practiced phrases join the review deck without being labeled mastered. Only the identical first lesson from the earlier 0.2 draft receives completion credit; the raw old completion count remains visible.
 
 Every exercise position, typed draft answer, and review grade saves automatically. A reload returns to Today with a Resume button. A paused session must be finished before beginning another, to prevent silently losing its place.
 
@@ -43,7 +43,7 @@ node --check sw.js
 node --test tests/*.test.js
 ```
 
-Tests cover curriculum size, old-save migration (partial and complete), progression, due-date boundaries, scheduling, recall normalisation, and restore validation. Browser QA exercises a complete lesson, intentional mistakes, reload/resume, progression, early reviews, and narrow layouts. Actual iOS audio still needs confirmation on an iPhone; a desktop/cloud browser cannot establish that.
+Tests cover curriculum size, old-save migration (partial and complete), progression, due-date boundaries, scheduling, recall normalization, and restore validation. Browser QA exercises a complete lesson, intentional mistakes, reload/resume, progression, early reviews, and narrow layouts. Actual iOS audio still needs confirmation on an iPhone; a desktop/cloud browser cannot establish that.
 
 ## Limits
 
@@ -51,6 +51,6 @@ This release is a small foundation course, not a complete route to conversationa
 
 ### Hiragana pronunciation recordings
 
-Character practice plays a pitch-preserving slow model, a pause for the learner, and the original-paced model. Each character includes an approximate English sound cue and instructions for shaping the sound. On the word answer screen, tap individual characters to practise their sounds or hear the whole word using device speech. The object marker を shares the standard o model with お.
+Character practice plays a pitch-preserving slow model, a pause for the learner, and the original-paced model. Each character includes an approximate English sound cue and instructions for shaping the sound. On the word answer screen, tap individual characters to practice their sounds or hear the whole word using device speech. The object marker を shares the standard o model with お.
 
 Audio by [FUN Japanese Learning](https://funjapaneselearning.com), distributed in [Kana Sounds by Arsalan Anwari](https://huggingface.co/datasets/arsalan-anwari/kana-sounds) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adaptations include level adjustment, time stretching, spacing, and MP3 encoding.

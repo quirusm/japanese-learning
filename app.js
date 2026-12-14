@@ -3,7 +3,7 @@
   'use strict';
   const main=document.getElementById('main'),notice=document.getElementById('notice');
   if(!window.JPEngine||!window.JPCurriculum||!window.JPHiragana){main.innerHTML='<section class="panel"><h1>The lesson files did not load.</h1><p>Reconnect to the internet and reopen the app.</p><button onclick="location.reload()">Reload</button></section>';return;}
-  const E=window.JPEngine,C=window.JPCurriculum,H=window.JPHiragana,VERSION='0.3.1';
+  const E=window.JPEngine,C=window.JPCurriculum,H=window.JPHiragana,VERSION='0.3.2';
   const cards=Object.fromEntries([...C.lessons.flatMap(l=>l.words),...C.legacyWords].map(w=>[w.id,w]));
   const ids=Object.keys(cards),lessonIds=C.lessons.map(l=>l.id);
   let storageAvailable=true,protectStorage=false,screen='today',pendingImport=null,utterance=null,registration=null;
@@ -44,12 +44,12 @@
   function legacyMarkup(){
     const old=state.legacy;
     if(!Object.values(old).some(v=>v!==null))return '';
-    return `<section class="panel"><h2>Your earlier practice is safe</h2><p class="small muted">Version 0.1: ${Math.max(0,Math.min(5,Number(old.jp_done)||0))} of 5 phrases practised.${old.jp02completed!==null?` Earlier 0.2 draft: ${Math.max(0,Math.min(4,Number(old.jp02completed)||0))} of 4 lessons finished.`:''} Familiar expressions are in your review deck. The new course uses smaller, structured lessons; only an identical old lesson receives completion credit.</p></section>`;
+    return `<section class="panel"><h2>Your earlier practice is safe</h2><p class="small muted">Version 0.1: ${Math.max(0,Math.min(5,Number(old.jp_done)||0))} of 5 phrases practiced.${old.jp02completed!==null?` Earlier 0.2 draft: ${Math.max(0,Math.min(4,Number(old.jp02completed)||0))} of 4 lessons finished.`:''} Familiar expressions are in your review deck. The new course uses smaller, structured lessons; only an identical old lesson receives completion credit.</p></section>`;
   }
   function renderToday(){
     const d=today(),due=E.dueCards(state).length,next=E.nextLesson(state,C.lessons),mins=Math.floor(d.seconds/60),learned=Object.keys(state.cards).length;
     const primary=state.active?button('resume','Resume practice →'):next&&!d.tasks.includes('lesson')?button('begin-lesson',`${state.completed.length?'Continue learning':'Start lesson 1'} →`,'primary',`data-id="${next.id}"`):button('start-speaking','Keep the words moving →');
-    mount(`${kanaHero()}<section class="panel"><div class="hero-top"><p class="eyebrow">A little Japanese, every day</p><span class="stamp">30-minute routine</span></div><h1>${d.tasks.includes('lesson')?'Make it stick.':'Conversation practice'}</h1><p class="muted">${d.tasks.includes('lesson')?'You have met today’s three expressions. Spend the rest of your practice listening, speaking, and recalling.':next?`${state.completed.length?'Up next':'Begin here'}: ${esc(next.title)}. Just three expressions, practised in several ways.`:'You finished the foundation course. Keep your conversations growing through daily review.'}</p>${primary}<div class="daily-meter"><div class="between small"><strong>${mins} / 30 minutes today</strong><span>${due} due for review</span></div><progress max="1800" value="${Math.min(1800,d.seconds)}" aria-label="Daily practice time"></progress></div><p class="stats-line">${state.completed.length} / 16 lessons · ${learned} expressions in your deck</p></section>
+    mount(`${kanaHero()}<section class="panel"><div class="hero-top"><p class="eyebrow">A little Japanese, every day</p><span class="stamp">30-minute routine</span></div><h1>${d.tasks.includes('lesson')?'Make it stick.':'Conversation practice'}</h1><p class="muted">${d.tasks.includes('lesson')?'You have met today’s three expressions. Spend the rest of your practice listening, speaking, and recalling.':next?`${state.completed.length?'Up next':'Begin here'}: ${esc(next.title)}. Just three expressions, practiced in several ways.`:'You finished the foundation course. Keep your conversations growing through daily review.'}</p>${primary}<div class="daily-meter"><div class="between small"><strong>${mins} / 30 minutes today</strong><span>${due} due for review</span></div><progress max="1800" value="${Math.min(1800,d.seconds)}" aria-label="Daily practice time"></progress></div><p class="stats-line">${state.completed.length} / 16 lessons · ${learned} expressions in your deck</p></section>
       <div class="section-heading"><h2>Your daily rhythm</h2><span class="pill">Go at your pace</span></div><div class="routine">${[
         ['review','↻','Warm up & review',due?`${due} expressions ready`:'Revisit familiar expressions','5 min','start-review'],
         ['lesson','＋','Learn three expressions',d.tasks.includes('lesson')?'Done today · revisit if you like':'One short lesson','10 min','daily-lesson'],
@@ -67,7 +67,7 @@
     const k=kanaProgress(), r=k.round, group=H.groups[k.completed], due=H.due(k).length;
     const title=r?'Continue your hiragana':due?'Review hiragana':group?'Learn hiragana':'Your hiragana course';
     const copy=r?`Step ${r.cursor+1} of ${r.steps.length} in your saved practice.`:
-      due?`${due} characters are ready to practise from memory.`:
+      due?`${due} characters are ready to practice from memory.`:
       group?`Meet ${group.chars.join(' · ')}, then use what you know to read a word.`:'You have worked through all 46 basic characters. Revisit any lesson.';
     return `<section class="hero kana-hero"><p class="eyebrow">Reading practice · ${Object.keys(k.cards).length} / 46 characters</p><h1>${title}</h1><p>${copy}</p>${button('kana-today',r?'Resume hiragana →':due?'Start review →':group?'Start hiragana lesson →':'Open hiragana →')}</section>`;
   }
@@ -88,7 +88,7 @@
   }
   // Keep track of the audio player, the clip it’s playing, and which tap asked for it.
   let kanaContext, kanaSource, kanaPlayback=0;
-  // Stop what’s playing. Bump the number too, in case the clip I just cancelled is still
+  // Stop what’s playing. Bump the number too, in case the clip I just canceled is still
   // downloading.
   function stopKanaAudio(){
     kanaPlayback++;
@@ -155,7 +155,7 @@
     if(s.mode==='meet'){
       body=`<h1>Meet <span lang="ja">${s.ch}</span></h1>${glyph(s.ch)}${guide(s.ch)}${audio()}<p class="small muted">Say it back during the pause. The second pronunciation is at natural speed.</p>`;
     }else if(s.mode==='word'){
-      body=`<h1>Read your word aloud.</h1>${glyph(group.word)}${p.done?`<p class="translation">${group.reading} · ${group.meaning}</p>${button('kana-word','▶ Hear the whole word','secondary')}<p class="small muted" style="margin:16px 0 6px">Practise each beat</p><div class="audio-row">${[...group.word].map(ch=>button('kana-beat','<span lang="ja">'+ch+'</span> · '+H.sounds[ch],'secondary','data-id="'+ch+'"')).join('')}</div>${p.revealed?'':'<p role="status">You read it!</p>'}`:
+      body=`<h1>Read your word aloud.</h1>${glyph(group.word)}${p.done?`<p class="translation">${group.reading} · ${group.meaning}</p>${button('kana-word','▶ Hear the whole word','secondary')}<p class="small muted" style="margin:16px 0 6px">Practice each beat</p><div class="audio-row">${[...group.word].map(ch=>button('kana-beat','<span lang="ja">'+ch+'</span> · '+H.sounds[ch],'secondary','data-id="'+ch+'"')).join('')}</div>${p.revealed?'':'<p role="status">You read it!</p>'}`:
         `<form id="kana-form"><label for="kana-answer">Type the sounds in romaji</label><input id="kana-answer" class="recall-input" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(p.input||'')}"><button class="primary" type="submit">Check reading</button></form>${button('kana-hint','Show the reading','text-button')}`}`;
     }else{
       const listen=s.mode==='listen';
@@ -171,7 +171,7 @@
     // The word box only exists on the word question. Hook up typing and submit after it’s on screen.
     const input=document.getElementById('kana-answer');
     if(input){
-      // If I close the app halfway through typing a word, keep what I’ve typed.
+      // Save as I type. “I’ll remember where I left off” is a pretty lousy backup plan.
       input.oninput=()=>{p.input=input.value;save();};
       // Check my spelling when I hit submit. Keep the word on screen so I can try again if I missed
       // it.
@@ -247,7 +247,7 @@
         });
         if(group && r.index===k.completed)k.completed++;
         k.round=null;save();screen='kana-complete';
-        mount(`<section class="panel"><p class="eyebrow">Hiragana practice complete</p><h1>${group?'You read '+group.word+'!':'Review complete'}</h1><p>${group?group.reading+' · '+group.meaning:'You practised '+chars.length+' characters.'}</p><p class="muted">${r.misses.length?'Practise '+r.misses.join(' · ')+' again in 10 minutes.':'Your review dates are saved.'}</p>${button('kana-pause','Back to hiragana','primary')} ${button('home','Back to Today','text-button')}</section>`);return;
+        mount(`<section class="panel"><p class="eyebrow">Hiragana practice complete</p><h1>${group?'You read '+group.word+'!':'Review complete'}</h1><p>${group?group.reading+' · '+group.meaning:'You practiced '+chars.length+' characters.'}</p><p class="muted">${r.misses.length?'Practice '+r.misses.join(' · ')+' again in 10 minutes.':'Your review dates are saved.'}</p>${button('kana-pause','Back to hiragana','primary')} ${button('home','Back to Today','text-button')}</section>`);return;
       }
       // Move ahead one question. Clear my last answer so it doesn’t show up on the next one.
       r.cursor++;r.phase={};
@@ -260,12 +260,12 @@
   }
   function lessonInfo(id){
     const l=C.lessons.find(x=>x.id===id);if(!l||!E.isUnlocked(state,C.lessons,id))return;
-    screen='lesson-info';mount(`<p class="eyebrow">Unit ${l.unit} · Lesson ${C.lessons.indexOf(l)+1}</p><h1>${esc(l.title)}</h1><p class="muted">${esc(l.goal)}</p><section class="panel"><h2>Just three expressions</h2>${l.words.map(w=>`<div class="word-row"><div class="jp" lang="ja">${esc(w.jp)}</div><p class="muted">${esc(w.en)}</p></div>`).join('')}<p class="phrase-note">${esc(l.tip)}</p>${button('begin-lesson',state.completed.includes(id)?'Practise this lesson →':'Let’s begin →','primary full',`data-id="${id}"`)}</section><p class="small muted">17 short steps: learn, recognise, listen, recall, repeat, and use the expressions in a situation. Mistakes return for another try.</p>`);
+    screen='lesson-info';mount(`<p class="eyebrow">Unit ${l.unit} · Lesson ${C.lessons.indexOf(l)+1}</p><h1>${esc(l.title)}</h1><p class="muted">${esc(l.goal)}</p><section class="panel"><h2>Just three expressions</h2>${l.words.map(w=>`<div class="word-row"><div class="jp" lang="ja">${esc(w.jp)}</div><p class="muted">${esc(w.en)}</p></div>`).join('')}<p class="phrase-note">${esc(l.tip)}</p>${button('begin-lesson',state.completed.includes(id)?'Practice this lesson →':'Let’s begin →','primary full',`data-id="${id}"`)}</section><p class="small muted">17 short steps: learn, recognize, listen, recall, repeat, and use the expressions in a situation. Mistakes return for another try.</p>`);
   }
   function dateLabel(time){if(time<=Date.now())return 'Ready now';const minutes=Math.ceil((time-Date.now())/60000);if(minutes<60)return `In ${minutes} min`;if(E.localDate(time)===E.localDate())return 'Later today';return new Date(time).toLocaleDateString(undefined,{month:'short',day:'numeric'});}
   function renderReview(){
     const due=E.dueCards(state),learned=Object.keys(state.cards).sort((a,b)=>state.cards[a].due-state.cards[b].due);
-    mount(`<p class="eyebrow">Remember a little longer</p><h1>Your review garden.</h1><p class="muted">Recall first, reveal the answer, then honestly rate how it went. Reviews grow from 1 to 3, 7, 14, 30, and 60 days. A forgotten expression returns in 10 minutes.</p><section class="panel"><div class="between"><h2>${due.length} ${due.length===1?'expression':'expressions'} ready</h2><span class="pill">${learned.length} in your deck</span></div><p class="muted small">${due.length?'A short round covers up to 10 expressions.':'Nothing overdue. Early practice is available and keeps your review dates unchanged.'}</p>${button('start-review',due.length?'Start due reviews →':learned.length?'Practise early →':'Start your first lesson →','primary full')}</section>${state.active?savedPractice():''}<section class="panel"><h2>Expressions you have met</h2>${learned.length?learned.map(id=>`<div class="word-row"><div class="between"><div><div class="jp" lang="ja">${esc(cards[id].jp)}</div><p class="muted small">${esc(cards[id].en)}</p></div><span class="pill">${dateLabel(state.cards[id].due)}</span></div>${button('audio','▶ Listen','secondary',`data-id="${id}"`)}</div>`).join(''):'<p class="muted">Your expressions appear here as you learn them.</p>'}</section>`);
+    mount(`<p class="eyebrow">Remember a little longer</p><h1>Your review garden.</h1><p class="muted">Recall first, reveal the answer, then honestly rate how it went. Reviews grow from 1 to 3, 7, 14, 30, and 60 days. A forgotten expression returns in 10 minutes.</p><section class="panel"><div class="between"><h2>${due.length} ${due.length===1?'expression':'expressions'} ready</h2><span class="pill">${learned.length} in your deck</span></div><p class="muted small">${due.length?'A short round covers up to 10 expressions.':'Nothing overdue. Early practice is available and keeps your review dates unchanged.'}</p>${button('start-review',due.length?'Start due reviews →':learned.length?'Practice early →':'Start your first lesson →','primary full')}</section>${state.active?savedPractice():''}<section class="panel"><h2>Expressions you have met</h2>${learned.length?learned.map(id=>`<div class="word-row"><div class="between"><div><div class="jp" lang="ja">${esc(cards[id].jp)}</div><p class="muted small">${esc(cards[id].en)}</p></div><span class="pill">${dateLabel(state.cards[id].due)}</span></div>${button('audio','▶ Listen','secondary',`data-id="${id}"`)}</div>`).join(''):'<p class="muted">Your expressions appear here as you learn them.</p>'}</section>`);
   }
   function start(kind,lessonId){
     if(state.active){screen='paused';mount(`<section class="panel"><p class="eyebrow">One small step at a time</p><h1>You have practice in progress.</h1><p class="muted">Finish your saved ${state.active.kind==='lesson'?'lesson':'round'} first. Your place is kept even if you close the app.</p>${button('resume','Resume saved practice →')} ${button('home','Return to today','text-button')}</section>`);return;}
@@ -279,7 +279,14 @@
   }
   function active(){return state.active;}
   function currentStep(){return active()?.steps[active().cursor];}
-  function feedbackMarkup(){const p=active().phase;return p.feedback?`<div id="feedback" class="feedback ${p.wrong?'retry':''}" role="status">${esc(p.feedback)}</div>`:'<div id="feedback" role="status"></div>';}
+  // Show the message for this answer, including when I reopen a question I left halfway through.
+  function feedbackMarkup(){
+    const p=active().phase;
+    if(!p.feedback)return '<div id="feedback" role="status"></div>';
+    // Older saves kept the actual feedback sentence. Fix the spelling there too.
+    const message=String(p.feedback).replace(/\bpractis(?=e\b|ing\b)/g,'practic');
+    return `<div id="feedback" class="feedback ${p.wrong?'retry':''}" role="status">${esc(message)}</div>`;
+  }
   function addRetry(id){const a=active();if(!a.errors.includes(id))a.errors.push(id);if(a.kind==='lesson'&&!a.retried.includes(id)){a.retried.push(id);a.steps.push({id,mode:'recall',retry:true});}}
   function record(correct){const a=active();if(a.phase.counted)return;a.phase.counted=true;a.answered++;if(correct)a.right++;today().answers++;}
   function choicesFor(step){
@@ -297,13 +304,13 @@
     const nextButton=button('next','Continue →','primary full');
     if(step.mode==='learn'){
       content=`<p class="eyebrow">Expression ${a.cursor+1} of 3 · Meet it</p><h1>Listen. Then say it twice.</h1>${wordMarkup(card)}<p class="phrase-note">${esc(card.note)}</p>${audioMarkup(step.id)}`;
-      action=button('next','I practised it →','primary full');
+      action=button('next','I practiced it →','primary full');
     }else if(step.mode==='recognize'){
-      content=`<p class="eyebrow">Recognise it</p><h1>What does this mean?</h1>${wordMarkup(card,false)}${renderChoices(step)}${feedbackMarkup()}`;action=p.done?nextButton:'';
+      content=`<p class="eyebrow">Recognize it</p><h1>What does this mean?</h1>${wordMarkup(card,false)}${renderChoices(step)}${feedbackMarkup()}`;action=p.done?nextButton:'';
     }else if(step.mode==='listen'){
       content=`<p class="eyebrow">${p.textMode?'Reading practice':'Listen for meaning'}</p><h1>${p.textMode?'What does this mean?':'What do you hear?'}</h1>${p.textMode||p.done?wordMarkup(card,false):'<div class="speak-symbol" aria-hidden="true">♪</div><p class="muted">Tap the audio, then choose its meaning. The Japanese stays hidden until you answer.</p>'}${audioMarkup(step.id)}${!p.done&&!p.textMode?button('text-mode','Can’t hear audio? Use text instead','text-button'):''}${renderChoices(step)}${feedbackMarkup()}`;action=p.done?nextButton:'';
     }else if(step.mode==='recall'){
-      content=`<p class="eyebrow">${step.retry?'One more try':'Recall it'}</p><h1>How do you say this?</h1><p class="translation">${esc(card.en)}</p><form id="recall-form"><label for="recall-answer" class="small muted">Type romaji or Japanese</label><input id="recall-answer" class="recall-input" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(p.input||'')}" ${p.done?'disabled':''}>${!p.done&&!p.revealed?'<button class="primary full" type="submit">Check answer</button>':''}</form>${!p.done&&!p.revealed?button('reveal-recall','Show answer & practise','text-button'):''}${p.revealed||p.done?`<div class="reveal">${wordMarkup(card)}${audioMarkup(step.id)}</div>`:''}${feedbackMarkup()}`;
+      content=`<p class="eyebrow">${step.retry?'One more try':'Recall it'}</p><h1>How do you say this?</h1><p class="translation">${esc(card.en)}</p><form id="recall-form"><label for="recall-answer" class="small muted">Type romaji or Japanese</label><input id="recall-answer" class="recall-input" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(p.input||'')}" ${p.done?'disabled':''}>${!p.done&&!p.revealed?'<button class="primary full" type="submit">Check answer</button>':''}</form>${!p.done&&!p.revealed?button('reveal-recall','Show answer & practice','text-button'):''}${p.revealed||p.done?`<div class="reveal">${wordMarkup(card)}${audioMarkup(step.id)}</div>`:''}${feedbackMarkup()}`;
       action=p.done?nextButton:p.revealed?button('copy-answer','I said the answer aloud →','primary full'):'';
     }else if(step.mode==='repeat'){
       content=`<p class="eyebrow">Make it feel familiar</p><h1>${p.revealed?'Listen and repeat twice.':'Say it before you look.'}</h1><p class="translation">${esc(card.en)}</p>${p.revealed?`${wordMarkup(card,false)}${audioMarkup(step.id)}<p class="phrase-note">${esc(card.note)}</p><p class="small muted">Say it twice with the audio. Then look away and try it once from memory. This is self-assessed; your microphone is not used.</p>`:'<p class="muted">Try to say it aloud from memory, then check the model.</p>'}`;
@@ -320,15 +327,15 @@
   }
   function choose(id){
     const a=active(),step=currentStep(),p=a.phase;if(p.done)return;if(step.mode==='listen'&&!p.heard&&!p.textMode)return;
-    if(id===step.id){p.done=true;p.feedback=p.hadError?'You found it. You’ll practise this expression again.':'Yes! That’s right.';p.wrong=false;record(!p.hadError);}
+    if(id===step.id){p.done=true;p.feedback=p.hadError?'You found it. You’ll practice this expression again.':'Yes! That’s right.';p.wrong=false;record(!p.hadError);}
     else{p.hadError=true;p.wrong=true;p.feedback='Not quite. Try another answer. This expression will return for practice.';(p.wrongIds??=[]).push(id);addRetry(step.id);}
     save();renderSession(false);
   }
   function checkRecall(){
     const a=active(),step=currentStep(),p=a.phase;if(p.done||p.revealed)return;
     const answer=document.getElementById('recall-answer').value;p.input=answer;
-    if(!answer.trim()){p.feedback='Type an answer, or reveal it to practise.';p.wrong=true;}
-    else if(E.accepts(answer,cards[step.id])){p.done=true;p.wrong=false;p.feedback=p.hadError?'That’s it. Keep practising this one.':'You remembered it!';record(!p.hadError);}
+    if(!answer.trim()){p.feedback='Type an answer, or reveal it to practice.';p.wrong=true;}
+    else if(E.accepts(answer,cards[step.id])){p.done=true;p.wrong=false;p.feedback=p.hadError?'That’s it. Keep practicing this one.':'You remembered it!';record(!p.hadError);}
     else{p.hadError=true;p.wrong=true;p.feedback='Not quite. Try again, or reveal the answer. Spaces, capitals, and punctuation do not matter.';addRetry(step.id);}
     save();renderSession(false);
   }
@@ -358,7 +365,7 @@
     }
     taskDone(a.kind);state.active=null;save();screen='complete';
     const title=a.kind==='lesson'?'Three expressions. A real step forward.':'A little more familiar.';
-    mount(`<section class="panel center"><div class="complete-mark" aria-hidden="true">✓</div><p class="eyebrow">${a.kind==='lesson'?'Lesson complete':'Practice complete'}</p><h1>${title}</h1><p class="muted">${a.kind==='lesson'?'Your next lesson is unlocked. For today, give these expressions a little more time through speaking and conversation.':a.early?'Early practice is complete. Your scheduled review dates are unchanged.':'Your progress is saved. Repeat a round if you have more practice time today.'}</p>${a.answered?`<div class="summary-grid"><div><strong>${a.right}/${a.answered}</strong><small>recalled first try</small></div><div><strong>${a.errors.length}</strong><small>to practise again</small></div></div>`:''}${a.errors.length?'<p class="small muted">Expressions you found difficult return sooner. You do not have to get everything right at once.</p>':''}<div class="stack">${button('start-speaking','Practise speaking →')}${button('start-dialogue','Try a conversation','secondary')}${button('home','Back to today','text-button')}</div></section>${lesson?`<section class="panel"><h2>Your three expressions</h2>${lesson.words.map(w=>`<div class="word-row">${wordMarkup(w)}${button('audio','▶ Listen','secondary',`data-id="${w.id}"`)}</div>`).join('')}</section>`:''}`);
+    mount(`<section class="panel center"><div class="complete-mark" aria-hidden="true">✓</div><p class="eyebrow">${a.kind==='lesson'?'Lesson complete':'Practice complete'}</p><h1>${title}</h1><p class="muted">${a.kind==='lesson'?'Your next lesson is unlocked. For today, give these expressions a little more time through speaking and conversation.':a.early?'Early practice is complete. Your scheduled review dates are unchanged.':'Your progress is saved. Repeat a round if you have more practice time today.'}</p>${a.answered?`<div class="summary-grid"><div><strong>${a.right}/${a.answered}</strong><small>recalled first try</small></div><div><strong>${a.errors.length}</strong><small>to practice again</small></div></div>`:''}${a.errors.length?'<p class="small muted">Expressions you found difficult return sooner. You do not have to get everything right at once.</p>':''}<div class="stack">${button('start-speaking','Practice speaking →')}${button('start-dialogue','Try a conversation','secondary')}${button('home','Back to today','text-button')}</div></section>${lesson?`<section class="panel"><h2>Your three expressions</h2>${lesson.words.map(w=>`<div class="word-row">${wordMarkup(w)}${button('audio','▶ Listen','secondary',`data-id="${w.id}"`)}</div>`).join('')}</section>`:''}`);
   }
   function speak(id,slow=false){
     if(!cards[id])return;
@@ -390,7 +397,7 @@
     const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=`japanese-every-day-${E.localDate()}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
   }
   function renderSettings(){
-    mount(`<p class="eyebrow">Make it yours</p><h1>Your practice, your pace.</h1><section class="panel"><h2>Reading & sound</h2><label class="setting-row"><span><strong>Show romaji</strong><br><small class="muted">Latin-letter pronunciation beside Japanese</small></span><input type="checkbox" id="romaji-toggle" ${state.settings.romaji?'checked':''}></label><p class="muted small">Conversation audio uses your device’s Japanese voice. Hiragana practice uses recordings, with a slow model and a natural model.</p>${audioMarkup('hello')}<p class="small muted">If audio is silent, check your volume and try again. Japanese voice availability and offline speech depend on your device. Listening exercises include a text fallback.</p></section><p class="small muted">Hiragana recordings by <a href="https://funjapaneselearning.com">FUN Japanese Learning</a>, via <a href="https://huggingface.co/datasets/arsalan-anwari/kana-sounds">Kana Sounds</a>. Adapted for slow playback and repetition under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><section class="panel"><h2>Keep your progress</h2><p class="small muted">${storageAvailable?'Progress saves automatically in this browser / Home Screen app.':'Device storage is currently unavailable.'} Export a backup before clearing website data or moving to a different device. A new device will not automatically have this progress.</p><div class="stack">${button('export','Export progress backup','secondary')}${button('import','Restore from backup','secondary')}</div><input type="file" id="backup-file" accept="application/json,.json" hidden><div id="import-preview"></div></section><section class="panel"><h2>Version 0.3.1</h2><p class="small muted">46 basic hiragana · 16 conversation lessons · 48 expressions. Fully free. No paid services, account, advertising, or tracking.</p><p class="small muted">Your existing Home Screen icon uses this same app address. If it shows an older page, close the app and reopen it while online. Do not delete website data to update.</p>${button('check-update','Check for updates','secondary')}<p id="update-status" class="small muted" role="status"></p></section>${legacyMarkup()}`);
+    mount(`<p class="eyebrow">Make it yours</p><h1>Your practice, your pace.</h1><section class="panel"><h2>Reading & sound</h2><label class="setting-row"><span><strong>Show romaji</strong><br><small class="muted">Latin-letter pronunciation beside Japanese</small></span><input type="checkbox" id="romaji-toggle" ${state.settings.romaji?'checked':''}></label><p class="muted small">Conversation audio uses your device’s Japanese voice. Hiragana practice uses recordings, with a slow model and a natural model.</p>${audioMarkup('hello')}<p class="small muted">If audio is silent, check your volume and try again. Japanese voice availability and offline speech depend on your device. Listening exercises include a text fallback.</p></section><p class="small muted">Hiragana recordings by <a href="https://funjapaneselearning.com">FUN Japanese Learning</a>, via <a href="https://huggingface.co/datasets/arsalan-anwari/kana-sounds">Kana Sounds</a>. Adapted for slow playback and repetition under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><section class="panel"><h2>Keep your progress</h2><p class="small muted">${storageAvailable?'Progress saves automatically in this browser / Home Screen app.':'Device storage is currently unavailable.'} Export a backup before clearing website data or moving to a different device. A new device will not automatically have this progress.</p><div class="stack">${button('export','Export progress backup','secondary')}${button('import','Restore from backup','secondary')}</div><input type="file" id="backup-file" accept="application/json,.json" hidden><div id="import-preview"></div></section><section class="panel"><h2>Version 0.3.2</h2><p class="small muted">46 basic hiragana · 16 conversation lessons · 48 expressions. Fully free. No paid services, account, advertising, or tracking.</p><p class="small muted">Your existing Home Screen icon uses this same app address. If it shows an older page, close the app and reopen it while online. Do not delete website data to update.</p>${button('check-update','Check for updates','secondary')}<p id="update-status" class="small muted" role="status"></p></section>${legacyMarkup()}`);
     document.getElementById('romaji-toggle').addEventListener('change',event=>{state.settings.romaji=event.target.checked;save();});
     document.getElementById('backup-file').addEventListener('change',async event=>{
       const file=event.target.files[0];if(!file)return;
@@ -401,7 +408,7 @@
   }
   async function checkUpdate(){
     const status=document.getElementById('update-status');status.textContent='Checking…';
-    try{await registration?.update();const response=await fetch('./version.json',{cache:'no-store'});if(!response.ok)throw new Error();const info=await response.json();if(info.version===VERSION)status.textContent='You are using the current version: 0.3.1.';else{status.textContent='An update is available. Your saved progress will be kept. ';const b=document.createElement('button');b.textContent='Reload update';b.onclick=()=>location.reload();status.appendChild(b);}}catch{status.textContent='Could not check while offline. You can keep practising.';}
+    try{await registration?.update();const response=await fetch('./version.json',{cache:'no-store'});if(!response.ok)throw new Error();const info=await response.json();if(info.version===VERSION)status.textContent='You are using the current version: 0.3.2.';else{status.textContent='An update is available. Your saved progress will be kept. ';const b=document.createElement('button');b.textContent='Reload update';b.onclick=()=>location.reload();status.appendChild(b);}}catch{status.textContent='Could not check while offline. You can keep practicing.';}
   }
   function render(){({today:renderToday,kana:kanaPath,'kana-session':kanaSession,path:renderPath,review:renderReview,settings:renderSettings,session:renderSession}[screen]||renderToday)();}
   document.addEventListener('pointerdown',()=>{lastActivity=Date.now();},{passive:true});document.addEventListener('keydown',()=>{lastActivity=Date.now();});
@@ -426,6 +433,7 @@
     if(action==='export'){exportBackup();return;}if(action==='import'){document.getElementById('backup-file').click();return;}
     if(action==='cancel-import'){pendingImport=null;document.getElementById('import-preview').innerHTML='';return;}
     if(action==='confirm-import'&&pendingImport){
+      // Save what’s on the phone first. I can absolutely see myself picking the wrong backup.
       try{localStorage.setItem(E.KEY+'_before_restore',JSON.stringify(state));localStorage.setItem(E.KEY,JSON.stringify(pendingImport));state=pendingImport;pendingImport=null;protectStorage=false;notify('Backup restored. Your current progress was kept as a recovery copy.');nav('today');}catch{notify('The backup could not be saved. Your current progress is unchanged. Export it before trying again.');}return;
     }
     if(action==='check-update')checkUpdate();

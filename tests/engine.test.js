@@ -6,12 +6,12 @@ test('all 16 lessons introduce exactly 3 unique expressions and valid situations
   assert.equal(C.lessons.length,16);assert.equal(new Set(ids).size,ids.length);
   C.lessons.forEach(l=>{assert.equal(l.words.length,3);assert.equal(E.lessonSteps(l).length,17);l.scenes.forEach(s=>assert.ok(l.words.some(w=>w.id===s.answer)));assert.equal(new Set(E.lessonSteps(l).map(x=>x.mode)).size,6);});
 });
-test('v0.1 migration preserves original values, imports every practised phrase without inventing mastery',()=>{
+test('v0.1 migration preserves original values, imports every practiced phrase without inventing mastery',()=>{
   const old={jp_index:'4',jp_done:'5',jp02completed:null};
   const s=E.migrate(k=>old[k]??null,C,now);
   assert.deepEqual(s.legacy,old);assert.equal(Object.keys(s.cards).length,5);assert.equal(s.completed.length,0);assert.ok(s.cards['legacy-study']);assert.equal(E.dueCards(s,now).length,5);assert.ok(E.validState(s,ids,lessons));assert.deepEqual(old,{jp_index:'4',jp_done:'5',jp02completed:null});
 });
-test('partial v0.1 practice imports only practised phrases',()=>{
+test('partial v0.1 practice imports only practiced phrases',()=>{
   const s=E.migrate(k=>({jp_index:'2',jp_done:'2'}[k]??null),C,now);
   assert.deepEqual(Object.keys(s.cards),['hello','meet']);assert.equal(s.legacy.jp_index,'2');
 });

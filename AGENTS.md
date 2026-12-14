@@ -1,5 +1,7 @@
-# Writing comments for Japanese Every Day
+# Comments in the Japanese app
 
-Write for someone who knows basic programming and is learning to follow a larger app. Put a short, plain-English comment immediately above every new function, method, or helper, including named arrow functions. Explain the job it does in the lesson or app. Mention its input, result, or change to saved progress when that helps the reader.
+Leave a note above every new function, method, or helper, including named arrow functions. Write it the way I’d want to read it a month from now when I’m trying to remember why I wrote the code that way. Inside a longer routine, leave a note at each distinct section, including event handlers that do their own work.
 
-Inside longer routines, introduce each distinct section with a comment explaining what happens there and why. Give event handlers the same treatment when they do meaningful work. For example, a reader following the audio code should be able to tell why finishing an old recording cannot unlock answers on a new question. Keep comments close to the relevant code and update them when the behavior changes.
+Start with the thing I’d notice using the app. If I tap a second character while the first one is loading, which sound should I hear? If I close a lesson halfway through a word, what should still be there when I come back? A short question works when the next line answers it. For something simple, a few words are plenty.
+
+Use the actual button, character, or saved value when that makes the note clearer. For example, “If I miss this one twice, one extra try is enough. Leave the word at the end of the lesson.” Use everyday phrasing and contractions. Keep the notes accurate when the code changes.

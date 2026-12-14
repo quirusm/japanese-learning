@@ -11,6 +11,7 @@
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function notify(message){notice.textContent=message;notice.hidden=!message;}
   function read(key){try{return localStorage.getItem(key);}catch{storageAvailable=false;return null;}}
+  // Check the conversation save and, if present, its hiragana progress. Older saves may contain only conversations.
   function validSave(s){return E.validState(s,ids,lessonIds) && (s.hiragana===undefined || H.valid(s.hiragana));}
   function load(){
     const raw=read(E.KEY);
@@ -56,7 +57,9 @@
       ].map(([key,icon,title,desc,time,action])=>`<button class="routine-item" data-action="${action}"><span class="routine-icon" aria-hidden="true">${d.tasks.includes(key)?'✓':icon}</span><span class="routine-copy"><strong>${title}</strong><small>${desc}</small></span><span class="time">${time}</span></button>`).join('')}</div>
       <p class="small muted" style="margin-top:16px">These are practice targets, not timers for each exercise. Repeat a speaking round or a conversation until your 30 minutes are up. Active time pauses when the app is hidden or idle for a minute.</p>${state.active?savedPractice():''}${legacyMarkup()}`);
   }
+  // Get the learner’s hiragana progress. The first visit adds an empty course to the existing save.
   function kanaProgress(){return state.hiragana ??= H.fresh();}
+  // Choose what Today offers first: resume a round, review due characters, or start the next lesson.
   function kanaHero(){
     const k=kanaProgress(), r=k.round, group=H.groups[k.completed], due=H.due(k).length;
     const title=r?'Continue your hiragana':due?'Review hiragana':group?'Learn hiragana':'Your hiragana course';
@@ -65,12 +68,14 @@
       group?`Meet ${group.chars.join(' · ')}, then use what you know to read a word.`:'You have worked through all 46 basic characters. Revisit any lesson.';
     return `<section class="hero kana-hero"><p class="eyebrow">Reading practice · ${Object.keys(k.cards).length} / 46 characters</p><h1>${title}</h1><p>${copy}</p>${button('kana-today',r?'Resume hiragana →':due?'Start review →':group?'Start hiragana lesson →':'Open hiragana →')}</section>`;
   }
+  // Show the lesson list, marking the groups the learner has finished and the next one they can open.
   function kanaPath(){
     const k=kanaProgress(), due=H.due(k);
     mount(`<p class="eyebrow">Reading practice</p><h1>Hiragana</h1><p class="muted">Learn the 46 basic characters a few at a time. Each lesson ends with a word you can read.</p><progress aria-label="Characters studied" value="${Object.keys(k.cards).length}" max="46"></progress>
       ${k.round?`<section class="panel"><h2>Practice in progress</h2>${button('kana-resume','Resume hiragana →')}</section>`:due.length?`<section class="panel"><h2>${due.length} characters ready for review</h2>${button('kana-review','Review hiragana →')}</section>`:''}
       <section class="unit"><h2>Character lessons</h2>${H.groups.map((g,i)=>`<button class="lesson-row ${i===k.completed?'current':''}" data-action="kana-start" data-id="${i}" ${i>k.completed?'disabled':''}><span class="lesson-number">${i<k.completed?'✓':i+1}</span><span><strong lang="ja">${g.chars.join('　')}</strong><small>${g.title}</small></span><span class="row-end">${i>k.completed?'○':'›'}</span></button>`).join('')}</section>`);
   }
+  // Open the saved round if one exists. Otherwise, use the lesson number to start a group, or null for review.
   function startKana(index){
     const k=kanaProgress();
     if(!k.round && (index===null || (H.groups[index] && index<=k.completed))) H.begin(k,index,E);
@@ -78,19 +83,23 @@
   }
   // Decode the full practice clip before starting, including its slow and natural models.
   let kanaContext, kanaSource, kanaPlayback=0;
+  // Stop the current clip. Changing the playback number also cancels a clip that is still loading.
   function stopKanaAudio(){
     kanaPlayback++;
     if(kanaSource){kanaSource.stop();kanaSource=null;}
   }
+  // Play both pronunciations of one character, then call onHeard so the exercise can respond.
   async function playKana(ch,onHeard){
     stopKanaAudio();
     if('speechSynthesis' in window)speechSynthesis.cancel();
     const token=kanaPlayback;
+    // Show playback messages only while this recording is still the one the learner selected.
     const report=message=>{
       const el=document.getElementById('audio-status');
       if(el && token===kanaPlayback)el.textContent=message;
     };
     try{
+      // Wake up the browser’s audio player on the tap, then load the full recording before playing it.
       kanaContext??=new (window.AudioContext||window.webkitAudioContext)();
       const ready=kanaContext.resume();
       report('Preparing the recording…');
@@ -98,11 +107,13 @@
       const [,response]=await Promise.all([ready,fetch(url)]);
       if(!response.ok)throw new Error('Recording unavailable');
       const buffer=await kanaContext.decodeAudioData(await response.arrayBuffer());
+      // If the learner tapped again during loading, let the newer tap decide what plays.
       if(token!==kanaPlayback)return;
       const source=kanaContext.createBufferSource();
       source.buffer=buffer;
       source.connect(kanaContext.destination);
       kanaSource=source;
+      // Disconnect the finished clip. Only the current clip can tell the exercise that listening is complete.
       source.onended=()=>{
         source.disconnect();
         if(token!==kanaPlayback)return;
@@ -116,17 +127,22 @@
       report('The recording could not play. Tap to retry, or use the written sound.');
     }
   }
+  // Draw the current practice step using the saved question and any answer already entered.
   function kanaSession(focus=true){
     const k=kanaProgress(), r=k.round;
     if(!r){nav('kana');return;}
     const s=r.steps[r.cursor], p=r.phase, group=H.groups[r.index];
+    // Display the character in large type so the learner can study its shape.
     const glyph=ch=>`<div class="kana-glyph" lang="ja">${esc(ch)}</div>`;
+    // Build the replay button shared by the teaching and quiz screens.
     const audio=()=>button('kana-audio','▶ Slow, then natural','secondary');
+    // Pair the romanized spelling with an approximate English sound and a mouth-position tip.
     const guide=ch=>{
       const {cue,hint}=H.pronunciation(ch);
       return `<p class="translation">Romaji <strong>${H.label(ch)}</strong> · roughly “${cue}”</p><p>${hint}</p>`;
     };
     let body='';
+    // Choose a teaching card, a whole-word exercise, or a multiple-choice question for this step.
     if(s.mode==='meet'){
       body=`<h1>Meet <span lang="ja">${s.ch}</span></h1>${glyph(s.ch)}${guide(s.ch)}${audio()}<p class="small muted">Say it back during the pause. The second pronunciation is at natural speed.</p>`;
     }else if(s.mode==='word'){
@@ -134,6 +150,7 @@
         `<form id="kana-form"><label for="kana-answer">Type the sounds in romaji</label><input id="kana-answer" class="recall-input" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(p.input||'')}"><button class="primary" type="submit">Check reading</button></form>${button('kana-hint','Show the reading','text-button')}`}`;
     }else{
       const listen=s.mode==='listen';
+      // For listening questions, reveal the choices once the learner hears the clip or asks for written sound.
       const showOptions=!listen||p.heard||p.textMode||p.done;
       body=`<h1>${listen?'Which character matches?':'What sound is this?'}</h1>
         ${listen?`${audio()} ${p.textMode?`<p class="translation">Find “${H.label(s.ch)}”.</p>`:!p.done?button('kana-text','Show sound in romaji','text-button'):''}`:glyph(s.ch)}
@@ -141,9 +158,12 @@
         ${p.done?`<p class="feedback" role="status">${s.ch} reads ${H.label(s.ch)}.</p>${guide(s.ch)}${listen?'':audio()}`:''}`;
     }
     mount(`<div class="session-top">${button('kana-pause','← Pause','text-button')}<progress aria-label="Hiragana practice progress" max="${r.steps.length}" value="${r.cursor}"></progress><small>${r.cursor+1} / ${r.steps.length}</small></div><p class="eyebrow">Hiragana · ${group?group.title:'Review'}</p><section class="exercise">${body}<p id="audio-status" class="audio-status" role="status"></p>${p.message&&!p.done?`<p class="feedback retry" role="status">${esc(p.message)}</p>`:''}${s.mode==='meet'||p.done?button('kana-next',r.cursor===r.steps.length-1?'Finish practice':'Continue →','primary full'):''}</section>`,focus);
+    // Connect the word-answer form after its fields have been added to the page.
     const input=document.getElementById('kana-answer');
     if(input){
+      // Save the unfinished word as the learner types so it survives a pause or reload.
       input.oninput=()=>{p.input=input.value;save();};
+      // Compare the typed reading with the expected word and show feedback on this same step.
       input.form.onsubmit=event=>{
         event.preventDefault();
         if(E.normalize(input.value)===group.reading){p.done=true;today().answers++;}
@@ -152,8 +172,10 @@
       };
     }
   }
+  // Handle a tap in hiragana practice, such as playing a sound, checking an answer, or moving on.
   function kanaAction(action,id){
     const k=kanaProgress(), r=k.round;
+    // Handle lesson navigation first, since these buttons can be tapped before a round exists.
     if(action==='kana-start'){startKana(Number(id));return;}
     if(action==='kana-pause'){nav('kana');return;}
     if(action==='kana-today'||action==='kana-review'||action==='kana-resume'){
@@ -164,12 +186,14 @@
     }
     if(!r || screen!=='kana-session')return;
     const s=r.steps[r.cursor], p=r.phase, group=H.groups[r.index];
+    // Use the device voice for the whole word and the recorded clips for individual characters.
     if(action==='kana-word' && s.mode==='word' && p.done){
       stopKanaAudio();playJapanese(group.word,false,()=>{});return;
     }
     if(action==='kana-audio'||action==='kana-beat'){
       const ch=action==='kana-beat'?id:s.ch;
       if(!Object.hasOwn(H.sounds,ch))return;
+      // When the clip finishes, unlock the choices only if the learner is still on that listening question.
       playKana(ch,()=>{
         if(screen==='kana-session' && k.round===r && r.phase===p && s.mode==='listen' && !p.heard){
           p.heard=true;save();kanaSession(false);
@@ -177,6 +201,7 @@
       });
       return;
     }
+    // Apply the learner’s request for help or check the character they chose.
     if(action==='kana-text'){p.textMode=true;}
     if(action==='kana-hint'){p.revealed=true;p.done=true;}
     if(action==='kana-answer'&&!p.done && s.options.includes(id)){
@@ -184,6 +209,7 @@
       else{
         p.wrong=id;p.message=`That character reads ${H.label(id)}. Try again.`;
         if(s.mode==='read')p.message=`That sound belongs to ${id}. Try again.`;
+        // Add one extra try for a missed character. Keep the final word exercise at the end of the lesson.
         if(!r.misses.includes(s.ch)){
           r.misses.push(s.ch);
           const at=r.steps.at(-1).mode==='word'?r.steps.length-1:r.steps.length;
@@ -191,6 +217,7 @@
         }
       }
     }
+    // Stop the sound before changing steps so a previous character cannot play over the next one.
     if(action==='kana-next' && (s.mode==='meet'||p.done)){
       stopKanaAudio();
       if('speechSynthesis' in window)speechSynthesis.cancel();
@@ -198,6 +225,7 @@
       if(r.cursor+1===r.steps.length){
         const chars=group?group.chars:[...new Set(r.steps.map(step=>step.ch))];
         const now=Date.now();
+        // Schedule the next review for each character. A miss brings it back sooner, even during early practice.
         chars.forEach(ch=>{
           const old=k.cards[ch], missed=r.misses.includes(ch);
           if(!old||old.due<=now||missed)k.cards[ch]=E.schedule(old||E.introduced(now),missed?'again':'good',now);
@@ -206,6 +234,7 @@
         k.round=null;save();screen='kana-complete';
         mount(`<section class="panel"><p class="eyebrow">Hiragana practice complete</p><h1>${group?'You read '+group.word+'!':'Review complete'}</h1><p>${group?group.reading+' · '+group.meaning:'You practised '+chars.length+' characters.'}</p><p class="muted">${r.misses.length?'Practise '+r.misses.join(' · ')+' again in 10 minutes.':'Your review dates are saved.'}</p>${button('kana-pause','Back to hiragana','primary')} ${button('home','Back to Today','text-button')}</section>`);return;
       }
+      // Move to the next question and clear the answer details from the one just finished.
       r.cursor++;r.phase={};
     }
     save();kanaSession(action==='kana-next');
@@ -325,6 +354,7 @@
       }
     });
   }
+  // Ask the device to speak Japanese at the chosen speed. Tell the caller when speech begins.
   function playJapanese(text,slow,onStart){
     lastActivity=Date.now();
     const status=document.getElementById('audio-status');const message=text=>{if(status?.isConnected)status.textContent=text;};

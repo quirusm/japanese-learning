@@ -23,7 +23,9 @@
   ].map(([title, chars, readings, word, reading, meaning]) => ({
     title, chars: [...chars], readings: readings.split(' '), word, reading, meaning
   }));
+  // Match each character to its romanized sound so lessons can look up readings and recording filenames.
   const sounds = Object.fromEntries(groups.flatMap(g => g.chars.map((ch,i) => [ch,g.readings[i]])));
+  // Build most pronunciation tips from a vowel and a starting consonant. Some sounds need a tip of their own.
   const vowelHints = {
     a:'Open your mouth for “ah,” as in father.',
     i:'Use a clear “ee,” as in feet, with the corners of your lips slightly spread.',
@@ -51,6 +53,7 @@
     を:'As an object marker, を sounds like お. Keep your lips rounded and say one steady “oh.” You may see it written wo.',
     ん:'Give the nasal sound a beat of its own. In ほん (hon, book), tap once for ho and once for the final nasal sound.'
   };
+  // Give beginners a familiar spelling they can say aloud beside the Japanese reading.
   const approx = {
     a:'ah',i:'ee',u:'oo',e:'eh',o:'oh',ka:'kah',ki:'kee',ku:'koo',ke:'keh',ko:'koh',
     sa:'sah',shi:'shee',su:'soo',se:'seh',so:'soh',ta:'tah',chi:'chee',tsu:'tsoo',te:'teh',to:'toh',
@@ -58,18 +61,24 @@
     ma:'mah',mi:'mee',mu:'moo',me:'meh',mo:'moh',ya:'yah',yu:'yoo',yo:'yoh',
     ra:'rah',ri:'ree',ru:'roo',re:'reh',ro:'roh',wa:'wah',n:'a nasal n'
   };
+  // Look up a character and return two teaching aids: an approximate sound and how to shape it.
   function pronunciation(ch){
     const sound=sounds[ch], vowel=sound.at(-1);
+    // In a reading like ka, the last letter is the vowel and the part before it is the starting sound.
     const onset=sound.slice(0,-1);
     const hint=specialHints[ch] || [consonantHints[onset],vowelHints[vowel]].filter(Boolean).join(' ');
     return {cue:approx[sound],hint};
   }
+  // Show the usual reading, with an extra reminder that the particle written wo is pronounced o.
   const label = ch => ch === 'を' ? 'o (particle wo)' : sounds[ch];
+  // Create an empty course with no completed lessons, scheduled reviews, or paused round.
   const fresh = () => ({completed:0, cards:{}, round:null});
+  // Find the characters ready for review and put the longest-overdue ones first.
   function due(progress, now = Date.now()) {
     return Object.keys(progress.cards).filter(ch => progress.cards[ch].due <= now)
       .sort((left,right) => progress.cards[left].due - progress.cards[right].due);
   }
+  // Build the steps for one lesson or review round and save them so a pause keeps the same questions.
   function begin(progress, index, engine) {
     const review = index === null;
     const group = groups[index];
@@ -77,7 +86,9 @@
     if (!chars.length) return;
     const pool = [...new Set([...chars, ...Object.keys(progress.cards)])];
     const steps = [];
+    // Build one quiz question with the correct character and up to two alternatives.
     function question(mode, ch) {
+      // Keep each sound distinct so characters like お and を cannot both match the same recording.
       const used = new Set([sounds[ch]]);
       const distractors = engine.shuffle(pool).filter(other => {
         if (used.has(sounds[other])) return false;
@@ -86,19 +97,23 @@
       }).slice(0,2);
       return {mode, ch, options:engine.shuffle([ch,...distractors])};
     }
+    // New lessons introduce the shapes before quizzing them. Review rounds go straight to practice.
     if (!review) chars.forEach(ch => steps.push({mode:'meet',ch}));
     engine.shuffle(chars).forEach(ch => steps.push(question('read',ch)));
     engine.shuffle(chars).forEach(ch => steps.push(question('listen',ch)));
     if (!review) steps.push({mode:'word'});
     progress.round = {index, steps, cursor:0, misses:[], phase:{}};
   }
+  // Check saved hiragana data before using it to rebuild a lesson or restore a backup.
   function valid(p) {
     if (!p || !Number.isInteger(p.completed) || p.completed < 0 || p.completed > groups.length ||
         !p.cards || typeof p.cards !== 'object' || Array.isArray(p.cards)) return false;
+    // Each completed group should have one review card for every character it introduced.
     const taught = groups.slice(0,p.completed).flatMap(g => g.chars);
     if (Object.keys(p.cards).length !== taught.length || !taught.every(ch =>
       Number.isFinite(p.cards[ch]?.due) && Number.isInteger(p.cards[ch].stage) &&
       p.cards[ch].stage >= 0 && p.cards[ch].stage <= 6 && Number.isFinite(p.cards[ch].reps))) return false;
+    // A paused round also needs a valid lesson, a current step, and answer choices the app can display.
     const r = p.round;
     if (r === null) return true;
     if (!r || !(r.index === null || (Number.isInteger(r.index) && groups[r.index] && r.index <= p.completed)) ||
